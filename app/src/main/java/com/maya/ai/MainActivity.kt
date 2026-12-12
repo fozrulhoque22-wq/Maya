@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         web.loadUrl("file:///android_asset/index.html")
 
         requestPermissions(
-            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS), 1
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, "android.permission.READ_PHONE_STATE", "android.permission.READ_CALL_LOG", "android.permission.ANSWER_PHONE_CALLS"), 1
         )
 
         tts = TextToSpeech(this) { status ->

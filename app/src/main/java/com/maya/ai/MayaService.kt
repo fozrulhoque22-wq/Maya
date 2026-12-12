@@ -23,6 +23,8 @@ class MayaService : Service() {
     private var speech: SpeechService? = null
     private var loading = false
     private val handler = Handler(Looper.getMainLooper())
+    private var callHelper: CallHelper? = null
+    private var callOnly = false
     private var active = false
 
     override fun onCreate() {
@@ -38,6 +40,8 @@ class MayaService : Service() {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)
         startForeground(ID, notification(false))
+        callHelper = CallHelper(this)
+        callHelper?.register()
     }
 
     private fun notification(online: Boolean): Notification {
@@ -136,7 +140,10 @@ class MayaService : Service() {
     }
 
     private fun check(hypothesis: String?, key: String) {
-        if (!active || hypothesis == null) return
+        if (hypothesis == null) return
+        val rawText = try { JSONObject(hypothesis).optString(key, "").lowercase() } catch (_: Exception) { "" }
+        if (callHelper?.onSpoken(rawText, key) == true) return
+        if (!active || callOnly) return
         val spoken = try {
             JSONObject(hypothesis).optString(key, "").lowercase()
         } catch (_: Exception) { "" }
@@ -167,8 +174,29 @@ class MayaService : Service() {
         active = false
         handler.removeCallbacksAndMessages(null)
         stopRecognition()
+        callHelper?.shutdown()
         try { model?.close() } catch (_: Exception) {}
         super.onDestroy()
+    }
+
+    fun beginCallListen() {
+        handler.post {
+            if (!active) {
+                callOnly = true
+                active = true
+                startRecognition()
+            }
+        }
+    }
+
+    fun endCallListen() {
+        handler.post {
+            if (callOnly) {
+                callOnly = false
+                active = false
+                stopRecognition()
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
