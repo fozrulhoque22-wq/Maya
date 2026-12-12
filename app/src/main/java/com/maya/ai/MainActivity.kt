@@ -128,7 +128,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         setWakeServiceListening(false)
-        ui.postDelayed({ js("onListenEnd()") }, 700)
+        // Do not restart listening automatically on resume
     }
 
     override fun onPause() {

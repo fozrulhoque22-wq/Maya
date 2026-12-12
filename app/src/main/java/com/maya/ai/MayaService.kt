@@ -145,7 +145,7 @@ class MayaService : Service() {
     private fun restart() {
         if (active) {
             handler.removeCallbacksAndMessages(null)
-            handler.postDelayed({ startRecognition() }, 1200)
+            handler.postDelayed({ startRecognition() }, 5000)
         }
     }
 
