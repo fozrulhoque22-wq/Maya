@@ -1,0 +1,138 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maya</title><style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:linear-gradient(#e6edfb,#d3e0f6);color:#16204a;font-family:sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+button{border:0;font-family:inherit;color:inherit;background:none}
+.nm{background:#f3f7ff;box-shadow:7px 7px 16px rgba(120,140,190,.35),-6px -6px 14px rgba(255,255,255,.95)}
+#top{display:flex;align-items:center;gap:14px;padding:14px 18px 4px}
+.rb{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.ttl{flex:1;font-size:28px;font-weight:800;color:#141c4a}
+#hi{display:flex;align-items:center;justify-content:space-between;padding:6px 20px}
+#hi small{display:block;font-size:19px;font-weight:600}
+#hi b{display:block;font-size:34px;font-weight:800}
+.bc{padding:10px 16px;border-radius:18px;display:flex;gap:8px;align-items:center}
+.bc b{font-size:20px;display:block}
+.bc small{font-size:12px !important;font-weight:400 !important;color:#4a5a8a}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#orb{position:relative;width:250px;height:250px;zoom:.75;--k:1;--c:#f0707f}
+#orb.listen{--k:.6}
+#orb.think{--k:.25}
+#orb.talk{--k:.45}
+#orb.sleep{--k:2.2;filter:grayscale(.9) brightness(.85)}
+.glow{position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 66%);opacity:.35;animation:gp 3s ease-in-out infinite}
+@keyframes gp{50%{opacity:.6;transform:scale(1.06)}}
+.ticks{position:absolute;inset:14px;border-radius:50%;background:repeating-conic-gradient(var(--c) 0 1.5deg,transparent 1.5deg 6deg);-webkit-mask:radial-gradient(circle,transparent 64%,#000 65%);mask:radial-gradient(circle,transparent 64%,#000 65%);animation:sp calc(40s*var(--k)) linear infinite}
+.dots{position:absolute;inset:-8px;border-radius:50%;border:1px dotted var(--c);animation:sp calc(70s*var(--k)) linear infinite reverse}
+.ring{position:absolute;inset:34px;border-radius:50%;border:7px solid var(--c);box-shadow:0 0 0 12px rgba(240,112,127,.20),0 0 0 26px rgba(240,112,127,.11),0 0 0 42px rgba(240,112,127,.06),0 0 26px var(--c),inset 0 0 12px var(--c)}
+.core{position:absolute;inset:44px;border-radius:50%;background:radial-gradient(circle,#2b1710,#0b0606);overflow:hidden}
+#orb.talk .core{animation:tp .5s ease-in-out infinite}
+@keyframes tp{50%{transform:scale(1.07)}}
+#net{width:100%;height:100%;animation:sp calc(24s*var(--k)) linear infinite reverse}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pa{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a))}
+.pd{position:absolute;left:-3px;top:-152px;width:6px;height:6px;border-radius:50%;background:var(--c);opacity:.75;animation:idl 3s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes idl{50%{scale:1.4;opacity:1}}
+#orb.hear .pd,#orb.talk .pd{animation:pls var(--t) ease-in-out infinite;animation-delay:var(--d);opacity:1}
+@keyframes pls{0%,100%{scale:.7;translate:0 0}50%{scale:2.4;translate:0 -14px}}
+@keyframes bt{50%{scale:1.1}}
+#orb.hear .ticks,#orb.talk .ticks{animation:sp calc(40s*var(--k)) linear infinite,bt .45s ease-in-out infinite}
+#orb.hear .dots,#orb.talk .dots{animation:sp calc(70s*var(--k)) linear infinite reverse,bt .6s ease-in-out infinite}
+#st{margin-top:16px;font-size:13px;color:#4a5a8a;height:18px}
+#chips{display:flex;gap:10px;padding:6px 16px}
+.chip{flex:1;border-radius:22px;padding:13px 6px;font-size:15px;font-weight:600;white-space:nowrap}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 16px}
+.cd{border-radius:22px;padding:12px 14px;min-height:88px}
+.cd small{display:block;font-size:12px;color:#4a5a8a}
+.cd b{display:block;font-size:24px;margin:3px 0}
+.cd span{font-size:12px;color:#4a5a8a}
+#nav{margin:8px 14px 14px;border-radius:34px;display:flex;align-items:center;justify-content:space-around;height:74px}
+.ni{display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px;color:#4a5a8a;width:56px}
+.ni span{font-size:22px}
+.ni.act{background:#2a6df0;color:#fff;border-radius:22px;padding:8px 0}
+#mic{width:76px;height:76px;border-radius:50%;margin-top:-36px;background:radial-gradient(circle at 35% 30%,#6ab0ff,#2a6df0);box-shadow:0 0 0 7px rgba(42,109,240,.18),0 10px 24px rgba(42,109,240,.55);display:flex;align-items:center;justify-content:center}
+#mic i{width:46px;height:46px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
+#mic.on{animation:mp 1.2s infinite}
+@keyframes mp{50%{box-shadow:0 0 0 14px rgba(42,109,240,.25),0 10px 30px rgba(42,109,240,.8)}}
+</style></head><body>
+<div id="top"><div class="rb nm" onclick="Maya.resetKey()">&#9776;</div><div class="ttl">Maya</div><div class="rb nm">&#128276;</div></div>
+<div id="hi"><div><small id="gr">Good morning,</small><b>dost</b></div><div class="bc nm"><span>&#9889;</span><div><b id="bt">--</b><small>Battery</small></div></div></div>
+<div id="stage"><div id="orb">
+<div class="glow"></div><div class="dots"></div><div class="ticks"></div><div class="ring"></div>
+<div class="core"><svg id="net" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke="#e8923a" stroke-width=".4" opacity=".65"><ellipse cx="50" cy="50" rx="42" ry="17"/><ellipse cx="50" cy="50" rx="42" ry="17" transform="rotate(60 50 50)"/><ellipse cx="50" cy="50" rx="42" ry="17" transform="rotate(120 50 50)"/><polyline points="20,38 38,24 60,30 78,46 66,68 44,76 24,62 20,38"/><polyline points="38,24 50,50 66,68"/><polyline points="60,30 50,50 24,62"/><polyline points="78,46 50,50 44,76"/></g>
+<g fill="#ffc24d"><circle cx="20" cy="38" r="1.4"/><circle cx="38" cy="24" r="1.4"/><circle cx="60" cy="30" r="1.4"/><circle cx="78" cy="46" r="1.4"/><circle cx="66" cy="68" r="1.4"/><circle cx="44" cy="76" r="1.4"/><circle cx="24" cy="62" r="1.4"/><circle cx="50" cy="50" r="2"/></g></svg></div>
+</div>
+<div id="st"></div></div>
+<div id="chips">
+<button class="chip nm" onclick="send('Koi accha gaana suggest karo')">&#127925; Gaane</button>
+<button class="chip nm" onclick="send('Padhai mein meri madad karo')">&#128214; Padhai</button>
+<button class="chip nm" onclick="send('Mujhe apna journal likhna hai, madad karo')">&#9999;&#65039; Journal</button>
+</div>
+<div id="cards">
+<div class="cd nm"><small>&#128339; Samay</small><b id="tm">--</b><span>Abhi</span></div>
+<div class="cd nm"><small>&#128197; Aaj</small><b id="dd">--</b><span id="dm"></span></div>
+<div class="cd nm"><small>&#10084;&#65039; Mood</small><b id="me">&#128153;</b><span id="mood">Sab badhiya</span></div>
+</div>
+<div id="nav">
+<button class="ni act" onclick="location.reload()"><span>&#127968;</span>Home</button>
+<button class="ni" onclick="send('Camera kholo')"><span>&#128247;</span>Camera</button>
+<button id="mic"><i>&#127908;</i></button>
+<button class="ni" onclick="send('Phone dialer kholo')"><span>&#128222;</span>Phone</button>
+<button class="ni" onclick="send('Settings kholo')"><span>&#9881;&#65039;</span>Settings</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const orb=$('orb'),mic=$('mic'),st=$('st');
+let listening=false,awake=true,speaking=false,busy=false,lastU='';
+const WAKE=['maya','maia','mayaa','माया','मया','मायाँ'];
+const SLEEP=['offline','ऑफलाइन','ऑफ लाइन','ofline','so jao','सो जाओ','चुप हो जाओ','band ho jao','बंद हो जाओ','चली जाओ','chali jao'];
+function has(t,l){t=t.toLowerCase();return l.some(w=>t.includes(w));}
+for(let i=0;i<36;i++){const p=document.createElement('div');p.className='pa';p.style.setProperty('--a',(i*10)+'deg');const d=document.createElement('div');d.className='pd';d.style.setProperty('--d',(Math.random()*-1.2).toFixed(2)+'s');d.style.setProperty('--t',(0.3+Math.random()*0.5).toFixed(2)+'s');p.appendChild(d);orb.appendChild(p);}
+function tint(c,ms){orb.style.setProperty('--c',c);clearTimeout(window._tt);window._tt=setTimeout(()=>orb.style.setProperty('--c','#f0707f'),ms);}
+function setUI(){
+mic.classList.toggle('on',listening&&awake);
+orb.classList.toggle('listen',listening&&awake);
+orb.classList.toggle('sleep',listening&&!awake);
+st.textContent=!listening?'Mic dabao, main sunungi':(awake?'Maya online - sun rahi hoon':'Maya offline - Maya bolkar bulao');}
+function again(){if(listening&&!speaking&&!busy)setTimeout(()=>{if(listening&&!speaking&&!busy)Maya.listen();},300);}
+function speak(t){speaking=true;orb.classList.add('talk');Maya.speak(t);}
+function react(u,r){
+const x=(' '+u+' '+r+' ').toLowerCase();let m='',em='',c='';
+if(/haha|hehe|mazak|mazaak|funny|मज़ाक|मजाक/.test(x)){m='Haha';em='&#128514;';c='#ffb020';}
+else if(/maaf|sorry|afsos|dukh|gadbad|nahi mila|nahi ho|माफ|अफसोस|दुख|गड़बड़/.test(x)){m='Udaas';em='&#128546;';c='#5a7bd8';}
+else if(/wow|arre|kamaal|kamal|सच में|अरे|कमाल|वाह/.test(x)){m='Hairaan';em='&#128558;';c='#ffb020';}
+else if(/badhiya|bahut accha|shukriya|dhanyavaad|thank|congrat|mubarak|namaste|hello| hi |kar di|laga di|kar rahi|khol rahi|बधाई|धन्यवाद|शुक्रिया|नमस्ते|खुश|mast|welcome/.test(x)){m='Happy';em='&#10084;&#65039;';c='#f0707f';}
+if(!m)return;
+$('mood').textContent=m;$('me').innerHTML=em;tint(c,2500);}
+function send(t){t=t.trim();if(!t)return;lastU=t;busy=true;orb.classList.add('think');st.textContent='Soch rahi hoon...';Maya.ask(t);}
+window.onReply=r=>{busy=false;orb.classList.remove('think');react(lastU,r);speak(r);};
+window.onSpoken=()=>{speaking=false;orb.classList.remove('talk');setUI();again();};
+window.onSpeechStart=()=>orb.classList.add('hear');
+window.onListenEnd=()=>{orb.classList.remove('hear');again();};
+window.onHeard=t=>{orb.classList.remove('hear');if(!t){again();return;}hand(t);};
+function hand(t){
+if(!awake){
+if(has(t,SLEEP)){again();return;}
+if(has(t,WAKE)){awake=true;setUI();
+if(t.trim().split(' ').length>2){send(t);}else{speak('Haan, main online hoon');}}
+else{again();}
+return;}
+if(has(t,SLEEP)){awake=false;setUI();speak('Theek hai, main offline ja rahi hoon');return;}
+send(t);}
+mic.onclick=()=>{listening=!listening;
+if(listening){awake=true;Maya.listen();}
+else{Maya.stopListen();Maya.stopSpeak();speaking=false;orb.classList.remove('talk','hear');}
+setUI();};
+function clock(){const d=new Date();
+$('tm').textContent=d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+$('dd').textContent=d.getDate();
+$('dm').textContent=d.toLocaleDateString('en-IN',{weekday:'short',month:'short'});}
+const h=new Date().getHours();
+$('gr').textContent=h<12?'Good morning,':(h<17?'Good afternoon,':'Good evening,');
+clock();setInterval(clock,30000);
+function bat(){try{$('bt').textContent=Maya.battery()+'%';}catch(e){}}
+bat();setInterval(bat,60000);
+setUI();
+</script></body></html>
