@@ -21,6 +21,13 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Vosk Hindi model
+        run: |
+          curl -L -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip
+          unzip -q m.zip
+          mkdir -p app/src/main/assets
+          mv vosk-model-small-hi-0.22 app/src/main/assets/model-hi
+          cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-hi/uuid
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 

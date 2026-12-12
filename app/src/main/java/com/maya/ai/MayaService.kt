@@ -4,8 +4,12 @@ import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
 import android.os.*
-import android.speech.*
-import java.util.Locale
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
+import org.vosk.android.StorageService
 
 class MayaService : Service() {
     companion object {
@@ -15,7 +19,9 @@ class MayaService : Service() {
         private const val ID = 101
     }
 
-    private var recognizer: SpeechRecognizer? = null
+    private var model: Model? = null
+    private var speech: SpeechService? = null
+    private var loading = false
     private val handler = Handler(Looper.getMainLooper())
     private var active = false
 
@@ -85,67 +91,75 @@ class MayaService : Service() {
 
     private fun stopRecognition() {
         try {
-            recognizer?.cancel()
-            recognizer?.destroy()
+            speech?.stop()
+            speech?.shutdown()
         } catch (_: Exception) {}
-        recognizer = null
+        speech = null
     }
 
     private fun startRecognition() {
         if (!active) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            restart()
+        if (speech != null) return
+        val m = model
+        if (m == null) {
+            if (loading) return
+            loading = true
+            StorageService.unpack(this, "model-hi", "model",
+                { loaded ->
+                    model = loaded
+                    loading = false
+                    handler.post { startRecognition() }
+                },
+                { _ ->
+                    loading = false
+                })
             return
         }
-        stopRecognition()
         try {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-            recognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onResults(results: Bundle?) {
-                    val words = results?.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION
-                    )
-                    val spoken = words?.firstOrNull()?.lowercase(Locale.ROOT) ?: ""
-                    if (spoken.contains("maya") || spoken.contains("माया")) {
-                        active = false
-                        handler.removeCallbacksAndMessages(null)
-                        stopRecognition()
-                        updateStatus(false)
-                        val open = Intent(this@MayaService, MainActivity::class.java).apply {
-                            putExtra("wake_text", spoken)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                        }
-                        startActivity(open)
-                    } else restart()
-                }
-                override fun onError(error: Int) { restart() }
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onPartialResults(results: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            }
-            recognizer?.startListening(request)
+            val rec = Recognizer(m, 16000.0f)
+            speech = SpeechService(rec, 16000.0f)
+            speech?.startListening(listener)
         } catch (_: Exception) {
-            restart()
+            speech = null
+            restartLater()
         }
     }
 
-    private fun restart() {
-        if (active) {
+    private val listener = object : RecognitionListener {
+        override fun onPartialResult(hypothesis: String?) { check(hypothesis, "partial") }
+        override fun onResult(hypothesis: String?) { check(hypothesis, "text") }
+        override fun onFinalResult(hypothesis: String?) {}
+        override fun onError(exception: Exception?) { restartLater() }
+        override fun onTimeout() { restartLater() }
+    }
+
+    private fun check(hypothesis: String?, key: String) {
+        if (!active || hypothesis == null) return
+        val spoken = try {
+            JSONObject(hypothesis).optString(key, "").lowercase()
+        } catch (_: Exception) { "" }
+        if (spoken.contains("maya") || spoken.contains("माया")) {
+            active = false
             handler.removeCallbacksAndMessages(null)
-            handler.postDelayed({ startRecognition() }, 5000)
+            stopRecognition()
+            updateStatus(false)
+            val open = Intent(this, MainActivity::class.java).apply {
+                putExtra("wake_text", spoken)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            startActivity(open)
+        }
+    }
+
+    private fun restartLater() {
+        if (active) {
+            stopRecognition()
+            handler.removeCallbacksAndMessages(null)
+            handler.postDelayed({ startRecognition() }, 2000)
         }
     }
 
@@ -153,6 +167,7 @@ class MayaService : Service() {
         active = false
         handler.removeCallbacksAndMessages(null)
         stopRecognition()
+        try { model?.close() } catch (_: Exception) {}
         super.onDestroy()
     }
 
