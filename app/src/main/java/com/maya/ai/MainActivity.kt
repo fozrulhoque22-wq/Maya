@@ -80,6 +80,72 @@ class MainActivity : Activity() {
             }
         }
         askKey(false)
+        startMayaWakeService()
+    }
+
+    private fun startMayaWakeService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) return
+
+        val serviceIntent = Intent(this, MayaService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED) {
+            startMayaWakeService()
+        }
+    }
+
+    private fun setWakeServiceListening(listen: Boolean) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) return
+
+        val serviceIntent = Intent(this, MayaService::class.java).apply {
+            action = if (listen) MayaService.RESUME else MayaService.PAUSE
+        }
+
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        } catch (_: Exception) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        setWakeServiceListening(false)
+        ui.postDelayed({ js("onListenEnd()") }, 700)
+    }
+
+    override fun onPause() {
+        rec?.cancel()
+        rec?.destroy()
+        rec = null
+        setWakeServiceListening(true)
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val spoken = intent?.getStringExtra("wake_text") ?: return
+        web.postDelayed({
+            js("onHeard(" + JSONObject.quote(spoken) + ")")
+        }, 900)
     }
 
     override fun onDestroy() {
