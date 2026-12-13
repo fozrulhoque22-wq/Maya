@@ -23,6 +23,7 @@ class MayaService : Service() {
     private var speech: SpeechService? = null
     private var loading = false
     private val handler = Handler(Looper.getMainLooper())
+    private var dbg = "start"
     private var callHelper: CallHelper? = null
     private var callOnly = false
     private var active = false
@@ -56,7 +57,7 @@ class MayaService : Service() {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(if (online) "MAYA • ONLINE" else "MAYA • OFFLINE")
             .setContentText(
-                if (online) "Microphone active · Listening"
+                if (online) "Microphone active · " + dbg
                 else "Background listening is paused"
             )
             .setContentIntent(pending)
@@ -113,10 +114,12 @@ class MayaService : Service() {
             StorageService.unpack(this, "model-hi", "model",
                 { loaded ->
                     model = loaded
+                    dbg = "model ready"
                     loading = false
                     handler.post { startRecognition() }
                 },
-                { _ ->
+                { e ->
+                    dbg = "model ERROR: " + e.message
                     loading = false
                 })
             return
@@ -143,6 +146,7 @@ class MayaService : Service() {
         if (hypothesis == null) return
         val rawText = try { JSONObject(hypothesis).optString(key, "").lowercase() } catch (_: Exception) { "" }
         if (callHelper?.onSpoken(rawText, key) == true) return
+        if (rawText.isNotEmpty()) { dbg = "suna: " + rawText.take(25); updateStatus(active) }
         if (!active || callOnly) return
         val spoken = try {
             JSONObject(hypothesis).optString(key, "").lowercase()
@@ -150,7 +154,7 @@ class MayaService : Service() {
         val words = spoken.trim().split(" ").filter { it.isNotEmpty() }
         val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
         val limit = if (am.isMusicActive) 2 else 4
-        if (words.size <= limit && words.any { it == "maya" || it == "माया" || it == "मया" }) {
+        if (words.size <= limit && words.any { it.contains("maya") || it.contains("माय") || it.contains("मया") }) {
             active = false
             handler.removeCallbacksAndMessages(null)
             stopRecognition()

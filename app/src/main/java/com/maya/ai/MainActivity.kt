@@ -44,6 +44,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"torch","state":"on"}  (ya "off")
 {"action":"battery"}
 {"action":"open_app","name":"YouTube"}
+{"action":"screen","question":"user ka sawal"}  (user screen dekhne ko bole ya poochhe ki screen par kya hai)
 {"action":"photo","camera":"back"}  (photo kheenchne ke liye, selfie ke liye "front")
 {"action":"play","query":"gaane ya video ka naam"}  (gaana ya video YouTube par chalane ke liye, naam Roman letters mein)
 {"action":"permissions"}  (user permission ya access dena chahe to)
@@ -179,6 +180,7 @@ class MainActivity : Activity() {
             (if (missing.isEmpty()) "\u2713 " else "\u2717 ") + "Mic, Phone, Call log, Contacts, Camera, Notification",
             (if (overlay) "\u2713 " else "\u2717 ") + "Display over other apps (app kholne ke liye)",
             (if (battery) "\u2713 " else "\u2717 ") + "Battery unrestricted (background sunne ke liye)",
+            "Accessibility ON karo (screen dekhne ke liye)",
             "Gemini API key badlo"
         )
         AlertDialog.Builder(this)
@@ -188,7 +190,8 @@ class MainActivity : Activity() {
                     0 -> if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
                     1 -> if (!overlay) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + packageName)))
                     2 -> if (!battery) startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + packageName)))
-                    3 -> askKey(true)
+                    3 -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    4 -> askKey(true)
                 }
             }
             .setNegativeButton("Band karo", null)
@@ -217,6 +220,27 @@ class MainActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 q + " khol rahi hoon."
             } catch (e2: Exception) { "Gaana nahi khul paaya." }
+        }
+    }
+
+    private fun screenLook(q: String): String {
+        val svc = MayaAccess.instance
+        if (svc == null) {
+            ui.post { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            return "Pehle accessibility settings mein Maya ko ON karo, phir dobara bolo."
+        }
+        ui.post { moveTaskToBack(true) }
+        Thread.sleep(1500)
+        val b64 = svc.shotBase64() ?: return "Screen nahi dekh paayi."
+        return try {
+            val ask = if (q.isEmpty()) "Screen par kya ho raha hai?" else q
+            val parts = JSONArray()
+                .put(JSONObject().put("text", ask))
+                .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            gemini(contents, "Tum Maya ho. User ne apne phone ki screen ki photo di hai. Jo dikh raha hai use Hindi ya Hinglish mein do se teen chhote vaakya mein batao, bolne layak, emoji ya markdown nahi. Password, OTP ya bank ki jaankari dikhe to use mat padhna.")
+        } catch (e: Exception) {
+            "Screen samajh nahi paayi."
         }
     }
 
@@ -366,6 +390,7 @@ class MainActivity : Activity() {
                 "Battery $p percent hai."
             }
             "open_app" -> openApp(a.optString("name"))
+            "screen" -> screenLook(a.optString("question"))
             "photo" -> {
                 val front = a.optString("camera") == "front"
                 if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
