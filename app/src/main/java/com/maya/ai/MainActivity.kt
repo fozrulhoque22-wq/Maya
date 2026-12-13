@@ -44,6 +44,9 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"torch","state":"on"}  (ya "off")
 {"action":"battery"}
 {"action":"open_app","name":"YouTube"}
+{"action":"photo","camera":"back"}  (photo kheenchne ke liye, selfie ke liye "front")
+{"action":"play","query":"gaane ya video ka naam"}  (gaana ya video YouTube par chalane ke liye, naam Roman letters mein)
+{"action":"permissions"}  (user permission ya access dena chahe to)
 Contact aur app ka naam hamesha Roman (English) letters mein likho. Hour 24-ghante format mein do. User ko kabhi khud kuch kholne ko mat bolo. Normal baat ke liye JSON mat do.
 """
 
@@ -154,6 +157,65 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun askAllPermissions() {
+        val rt = ArrayList<String>()
+        rt.add(android.Manifest.permission.RECORD_AUDIO)
+        rt.add(android.Manifest.permission.CALL_PHONE)
+        rt.add(android.Manifest.permission.READ_CONTACTS)
+        rt.add(android.Manifest.permission.CAMERA)
+        rt.add("android.permission.READ_PHONE_STATE")
+        rt.add("android.permission.READ_CALL_LOG")
+        rt.add("android.permission.ANSWER_PHONE_CALLS")
+        if (android.os.Build.VERSION.SDK_INT >= 33) rt.add("android.permission.POST_NOTIFICATIONS")
+        val missing = rt.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val overlay = android.provider.Settings.canDrawOverlays(this)
+        val pwr = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val battery = pwr.isIgnoringBatteryOptimizations(packageName)
+        val items = arrayOf(
+            (if (missing.isEmpty()) "\u2713 " else "\u2717 ") + "Mic, Phone, Call log, Contacts, Camera, Notification",
+            (if (overlay) "\u2713 " else "\u2717 ") + "Display over other apps (app kholne ke liye)",
+            (if (battery) "\u2713 " else "\u2717 ") + "Battery unrestricted (background sunne ke liye)",
+            "Gemini API key badlo"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Maya permissions")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+                    1 -> if (!overlay) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + packageName)))
+                    2 -> if (!battery) startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + packageName)))
+                    3 -> askKey(true)
+                }
+            }
+            .setNegativeButton("Band karo", null)
+            .show()
+    }
+
+    private fun playSong(q: String): String {
+        if (q.isEmpty()) return "Kaunsa gaana chalana hai?"
+        var vid: String? = null
+        try {
+            val c = URL("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(q)).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000
+            c.readTimeout = 15000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
+            c.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+            val html = c.inputStream.bufferedReader().readText()
+            vid = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)?.groupValues?.get(1)
+        } catch (e: Exception) {}
+        val uri = if (vid != null) android.net.Uri.parse("https://www.youtube.com/watch?v=" + vid)
+                  else android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(q))
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            q + " YouTube par chala rahi hoon."
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                q + " khol rahi hoon."
+            } catch (e2: Exception) { "Gaana nahi khul paaya." }
+        }
+    }
+
     private fun js(code: String) { ui.post { web.evaluateJavascript(code, null) } }
 
     private fun askKey(force: Boolean) {
@@ -182,6 +244,7 @@ class MainActivity : Activity() {
                 .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         }
         @JavascriptInterface fun resetKey() { ui.post { askKey(true) } }
+        @JavascriptInterface fun permissions() { ui.post { askAllPermissions() } }
     }
 
     private fun say(t: String) {
@@ -298,6 +361,18 @@ class MainActivity : Activity() {
                 "Battery $p percent hai."
             }
             "open_app" -> openApp(a.optString("name"))
+            "photo" -> {
+                val front = a.optString("camera") == "front"
+                if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    ui.post { requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 2) }
+                    "Camera ki permission do, phir dobara bolo."
+                } else {
+                    CameraHelper(this).capture(front) { m -> js("onReply(" + JSONObject.quote(m) + ")") }
+                    "Smile! Photo kheench rahi hoon."
+                }
+            }
+            "play" -> playSong(a.optString("query"))
+            "permissions" -> { ui.post { askAllPermissions() }; "Permission screen khol rahi hoon." }
             else -> raw
         }
     }

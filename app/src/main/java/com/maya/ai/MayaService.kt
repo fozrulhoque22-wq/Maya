@@ -132,7 +132,7 @@ class MayaService : Service() {
     }
 
     private val listener = object : RecognitionListener {
-        override fun onPartialResult(hypothesis: String?) { check(hypothesis, "partial") }
+        override fun onPartialResult(hypothesis: String?) {}
         override fun onResult(hypothesis: String?) { check(hypothesis, "text") }
         override fun onFinalResult(hypothesis: String?) {}
         override fun onError(exception: Exception?) { restartLater() }
@@ -147,7 +147,10 @@ class MayaService : Service() {
         val spoken = try {
             JSONObject(hypothesis).optString(key, "").lowercase()
         } catch (_: Exception) { "" }
-        if (spoken.contains("maya") || spoken.contains("माया")) {
+        val words = spoken.trim().split(" ").filter { it.isNotEmpty() }
+        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val limit = if (am.isMusicActive) 2 else 4
+        if (words.size <= limit && words.any { it == "maya" || it == "माया" || it == "मया" }) {
             active = false
             handler.removeCallbacksAndMessages(null)
             stopRecognition()
