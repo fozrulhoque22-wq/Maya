@@ -23,6 +23,13 @@ class MayaService : Service() {
     private var speech: SpeechService? = null
     private var loading = false
     private val handler = Handler(Looper.getMainLooper())
+    private val wd = Handler(Looper.getMainLooper())
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (active && speech == null && !loading) startRecognition()
+            wd.postDelayed(this, 8000)
+        }
+    }
     private var lastDbg = 0L
     private var dbg = "start"
     private var callHelper: CallHelper? = null
@@ -42,6 +49,7 @@ class MayaService : Service() {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)
         startForeground(ID, notification(false))
+        wd.postDelayed(watchdog, 8000)
         callHelper = CallHelper(this)
         callHelper?.register()
     }
@@ -137,6 +145,7 @@ class MayaService : Service() {
 
     private val listener = object : RecognitionListener {
         override fun onPartialResult(hypothesis: String?) {
+            check(hypothesis, "partial")
             val now = System.currentTimeMillis()
             if (hypothesis != null && now - lastDbg > 1000) {
                 lastDbg = now
@@ -154,15 +163,16 @@ class MayaService : Service() {
         if (hypothesis == null) return
         val rawText = try { JSONObject(hypothesis).optString(key, "").lowercase() } catch (_: Exception) { "" }
         if (callHelper?.onSpoken(rawText, key) == true) return
-        if (rawText.isNotEmpty()) { dbg = "suna: " + rawText.take(25); updateStatus(active) }
+        if (key == "text" && rawText.isNotEmpty()) { dbg = "suna: " + rawText.take(25); updateStatus(active) }
         if (!active || callOnly) return
         val spoken = try {
             JSONObject(hypothesis).optString(key, "").lowercase()
         } catch (_: Exception) { "" }
         val words = spoken.trim().split(" ").filter { it.isNotEmpty() }
         val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        val limit = if (am.isMusicActive) 2 else 4
-        if (words.size <= limit && words.any { it.contains("maya") || it.contains("माय") || it.contains("मया") }) {
+        val limit = if (am.isMusicActive) 2 else 6
+        if (key == "partial" && am.isMusicActive) return
+        if (words.size <= limit && words.any { w -> listOf("maya", "maia", "maiya", "माय", "मया", "मैया").any { w.contains(it) } }) {
             active = false
             handler.removeCallbacksAndMessages(null)
             stopRecognition()
@@ -186,6 +196,7 @@ class MayaService : Service() {
     }
 
     override fun onDestroy() {
+        wd.removeCallbacksAndMessages(null)
         active = false
         handler.removeCallbacksAndMessages(null)
         stopRecognition()
