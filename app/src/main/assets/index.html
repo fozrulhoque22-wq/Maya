@@ -121,6 +121,7 @@ else{again();}
 return;}
 if(has(t,SLEEP)){awake=false;setUI();speak('Theek hai, main offline ja rahi hoon');return;}
 send(t);}
+window.stopLoop=()=>{listening=false;speaking=false;busy=false;orb.classList.remove('talk','hear','think');setUI();};window.wakeStart=t=>{listening=true;awake=true;setUI();hand(t);};
 mic.onclick=()=>{listening=!listening;
 if(listening){awake=true;Maya.listen();}
 else{Maya.stopListen();Maya.stopSpeak();speaking=false;orb.classList.remove('talk','hear');}

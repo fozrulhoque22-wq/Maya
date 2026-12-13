@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var rec: SpeechRecognizer? = null
+    private var appActive = true
     private val history = JSONArray()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,6 +131,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        appActive = true
         setWakeServiceListening(false)
         // Do not restart listening automatically on resume
     }
@@ -138,6 +140,8 @@ class MainActivity : Activity() {
         rec?.cancel()
         rec?.destroy()
         rec = null
+        appActive = false
+        js("stopLoop()")
         setWakeServiceListening(true)
         super.onPause()
     }
@@ -147,7 +151,7 @@ class MainActivity : Activity() {
         setIntent(intent)
         val spoken = intent?.getStringExtra("wake_text") ?: return
         web.postDelayed({
-            js("onHeard(" + JSONObject.quote(spoken) + ")")
+            js("wakeStart(" + JSONObject.quote(spoken) + ")")
         }, 900)
     }
 
@@ -253,6 +257,7 @@ class MainActivity : Activity() {
     }
 
     private fun startListen() {
+        if (!appActive) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             js("onListenEnd()"); return
         }
