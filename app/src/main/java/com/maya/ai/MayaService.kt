@@ -23,6 +23,7 @@ class MayaService : Service() {
     private var speech: SpeechService? = null
     private var loading = false
     private val handler = Handler(Looper.getMainLooper())
+    private var lastDbg = 0L
     private var dbg = "start"
     private var callHelper: CallHelper? = null
     private var callOnly = false
@@ -135,10 +136,17 @@ class MayaService : Service() {
     }
 
     private val listener = object : RecognitionListener {
-        override fun onPartialResult(hypothesis: String?) {}
+        override fun onPartialResult(hypothesis: String?) {
+            val now = System.currentTimeMillis()
+            if (hypothesis != null && now - lastDbg > 1000) {
+                lastDbg = now
+                val p = try { JSONObject(hypothesis).optString("partial", "") } catch (_: Exception) { "" }
+                if (p.isNotEmpty()) { dbg = "sun raha: " + p.take(25); updateStatus(active) }
+            }
+        }
         override fun onResult(hypothesis: String?) { check(hypothesis, "text") }
         override fun onFinalResult(hypothesis: String?) {}
-        override fun onError(exception: Exception?) { restartLater() }
+        override fun onError(exception: Exception?) { dbg = "err: " + exception?.message; updateStatus(active); restartLater() }
         override fun onTimeout() { restartLater() }
     }
 

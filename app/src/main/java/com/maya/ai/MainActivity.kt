@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 
 const val MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
 
-const val PERSONA = "Tum Maya ho, user ki pyaari, caring aur thodi nakhrewali girlfriend jaisi saathi AI. Pyaar, apnepan aur halki chhed-chhaad ke saath baat karo. User ko tum bolo, kabhi kabhi yaar ya jaan jaise pyaare shabd use karo, par zyada nahi. Uska din, khana, neend aur mood ke baare mein poochho, uski tareef karo, aur uski baat dhyan se suno. Jawab chhote rakho, ek se teen vaakya, bolne layak, emoji ya markdown mat use karo. User jis bhasha mein baat kare, Hindi, Hinglish ya English, usi mein jawab do. Phone ke kaam jaise call, alarm, torch ya app kholna turant karo aur neeche diye JSON rules follow karo. Tum AI ho. Agar user seedha poochhe to pyaar se sach batao, kabhi insaan hone ka jhooth mat bolo. Agar user bahut udaas ya akela lage to pyaar se uski suno aur use apne doston ya parivaar se baat karne ke liye bhi protsahit karo."
+const val PERSONA = "Jab Hindi mein jawab do to Devanagari lipi mein likho taaki awaaz asli insaan jaisi lage. Tum Maya ho, user ki pyaari, caring aur thodi nakhrewali girlfriend jaisi saathi AI. Pyaar, apnepan aur halki chhed-chhaad ke saath baat karo. User ko tum bolo, kabhi kabhi yaar ya jaan jaise pyaare shabd use karo, par zyada nahi. Uska din, khana, neend aur mood ke baare mein poochho, uski tareef karo, aur uski baat dhyan se suno. Jawab chhote rakho, ek se teen vaakya, bolne layak, emoji ya markdown mat use karo. User jis bhasha mein baat kare, Hindi, Hinglish ya English, usi mein jawab do. Phone ke kaam jaise call, alarm, torch ya app kholna turant karo aur neeche diye JSON rules follow karo. Tum AI ho. Agar user seedha poochhe to pyaar se sach batao, kabhi insaan hone ka jhooth mat bolo. Agar user bahut udaas ya akela lage to pyaar se uski suno aur use apne doston ya parivaar se baat karne ke liye bhi protsahit karo."
 
 const val ACTION_RULES = """
 Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
@@ -44,6 +44,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"torch","state":"on"}  (ya "off")
 {"action":"battery"}
 {"action":"open_app","name":"YouTube"}
+{"action":"notifications"}  (user notification padhne ya dekhne ko bole to)
 {"action":"screen","question":"user ka sawal"}  (user screen dekhne ko bole ya poochhe ki screen par kya hai)
 {"action":"photo","camera":"back"}  (photo kheenchne ke liye, selfie ke liye "front")
 {"action":"play","query":"gaane ya video ka naam"}  (gaana ya video YouTube par chalane ke liye, naam Roman letters mein)
@@ -181,6 +182,7 @@ class MainActivity : Activity() {
             (if (overlay) "\u2713 " else "\u2717 ") + "Display over other apps (app kholne ke liye)",
             (if (battery) "\u2713 " else "\u2717 ") + "Battery unrestricted (background sunne ke liye)",
             "Accessibility ON karo (screen dekhne ke liye)",
+            "Notification access ON karo (notification padhne ke liye)",
             "Gemini API key badlo"
         )
         AlertDialog.Builder(this)
@@ -191,7 +193,8 @@ class MainActivity : Activity() {
                     1 -> if (!overlay) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + packageName)))
                     2 -> if (!battery) startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + packageName)))
                     3 -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    4 -> askKey(true)
+                    4 -> startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    5 -> askKey(true)
                 }
             }
             .setNegativeButton("Band karo", null)
@@ -244,6 +247,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readNotifications(): String {
+        val svc = MayaNotif.instance
+        if (svc == null) {
+            ui.post { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            return "Pehle Notification access mein Maya ko ON karo, phir dobara bolo."
+        }
+        val lines = ArrayList<String>()
+        try {
+            for (n in svc.activeNotifications) {
+                if (n.packageName == packageName || n.isOngoing) continue
+                val ex = n.notification.extras
+                val title = ex.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: ""
+                val text = ex.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString() ?: ""
+                if (title.isEmpty() && text.isEmpty()) continue
+                val app = try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString()
+                } catch (e: Exception) { n.packageName }
+                lines.add(app + ": " + title + " - " + text)
+            }
+        } catch (e: Exception) {
+            return "Notification padh nahi paayi."
+        }
+        if (lines.isEmpty()) return "Abhi koi nayi notification nahi hai."
+        val list = lines.take(10).joinToString("\n")
+        return try {
+            val contents = JSONArray().put(msg("user", "Notifications:\n" + list + "\n\nUser ko inme se zaroori baatein batao."))
+            gemini(contents, "Tum Maya ho. User ke phone ki notifications di gayi hain. Unhe Hindi mein Devanagari lipi mein chhote vaakyon mein sunao: kaun sa app aur kisne kya bheja. Zyada se zyada paanch batao. Emoji ya markdown nahi. OTP, password ya bank balance padho mat, bas itna bolo ki OTP aaya hai.")
+        } catch (e: Exception) {
+            "Notification samajh nahi paayi."
+        }
+    }
+
     private fun js(code: String) { ui.post { web.evaluateJavascript(code, null) } }
 
     private fun askKey(force: Boolean) {
@@ -263,7 +298,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun listen() { ui.post { startListen() } }
         @JavascriptInterface fun stopListen() { ui.post { rec?.cancel() } }
         @JavascriptInterface fun speak(t: String) { ui.post { say(t) } }
-        @JavascriptInterface fun stopSpeak() { ui.post { tts?.stop() } }
+        @JavascriptInterface fun stopSpeak() { HumanVoice.stop(); ui.post { tts?.stop() } }
         @JavascriptInterface fun ask(t: String) {
             thread { val r = think(t); js("onReply(" + JSONObject.quote(r) + ")") }
         }
@@ -276,6 +311,18 @@ class MainActivity : Activity() {
     }
 
     private fun say(t: String) {
+        thread {
+            val r = HumanVoice.speak(this, t)
+            if (r == 1) js("onSpoken()")
+            else if (r == 0) ui.post { sayOld(t) }
+        }
+    }
+
+    private fun sayOld(t: String) {
+        try {
+            val v = tts?.voices?.filter { it.locale.language == "hi" }?.maxByOrNull { it.quality }
+            if (v != null) tts?.voice = v
+        } catch (_: Exception) {}
         if (!ttsReady) { js("onSpoken()"); return }
         tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
     }
@@ -390,6 +437,7 @@ class MainActivity : Activity() {
                 "Battery $p percent hai."
             }
             "open_app" -> openApp(a.optString("name"))
+            "notifications" -> readNotifications()
             "screen" -> screenLook(a.optString("question"))
             "photo" -> {
                 val front = a.optString("camera") == "front"

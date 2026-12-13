@@ -69,7 +69,10 @@ class CallHelper(private val svc: MayaService) {
     }
 
     private fun speak(t: String) {
-        if (ready) tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call")
+        Thread {
+            val r = HumanVoice.speak(svc, t)
+            if (r == 0 && ready) h.post { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call") }
+        }.start()
     }
 
     private fun lookupName(number: String): String? {
@@ -90,13 +93,14 @@ class CallHelper(private val svc: MayaService) {
         val hasLog = svc.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
         val text: String
         if (!hasLog) {
-            text = "Call aa raha hai. Number dekhne ke liye Maya ko call log ki permission do. Uthaoon ya kaat doon?"
+            text = "कॉल आ रहा है। नंबर देखने के लिए माया को कॉल लॉग की अनुमति दो। उठाऊँ या काट दूँ?"
         } else {
-            val name = lookupName(num)
+            val name0 = lookupName(num)
+            val name = if (name0 != null && !Regex("[+\\d\\s()-]{5,}").matches(name0)) name0 else null
             text = if (name != null) {
-                name + " ka call aa raha hai. Uthaoon ya kaat doon?"
+                name + " का कॉल आ रहा है। उठाऊँ या काट दूँ?"
             } else {
-                "Ek unknown number se call aa raha hai. Uthaoon ya kaat doon?"
+                "एक अननोन नंबर से कॉल आ रहा है। उठाऊँ या काट दूँ?"
             }
         }
         speak(text)
