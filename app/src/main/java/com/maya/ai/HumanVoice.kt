@@ -27,6 +27,8 @@ object HumanVoice {
 
     // 0 = Gemini awaaz nahi chali (fallback chalao), 1 = poori bol di, 2 = beech mein roki gayi
     fun speak(ctx: Context, text: String): Int {
+        val mode = ctx.getSharedPreferences("m", 0).getString("vm", "fast") ?: "fast"
+        if (mode != "natural") return 0
         val my = ++gen
         val pcm = fetch(ctx, text) ?: return 0
         if (my != gen) return 2

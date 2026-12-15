@@ -47,6 +47,8 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"screen","question":"user ka sawal"}  (screen dekhne ke liye)
 {"action":"permissions"}  (user permission dena chahe to)
 {"action":"sleep"}  (user offline ho jao, so jao ya chup ho jao bole to)
+{"action":"do","task":"user ka poora kaam, jaise: Spotify mein Believer search karke chalao"}  (kisi app ya browser mein jaakar search, tap ya kholne jaise kaam ke liye)
+{"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
 User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho.
 """
@@ -55,6 +57,10 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         tts = TextToSpeech(ctx) { s ->
             if (s == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("hi", "IN")
+                try {
+                    val v = tts?.voices?.filter { it.locale.language == "hi" }?.maxByOrNull { it.quality }
+                    if (v != null) tts?.voice = v
+                } catch (_: Exception) {}
                 ttsReady = true
             }
         }
@@ -117,12 +123,15 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
     private fun msg(role: String, text: String): JSONObject =
         JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
 
-    private fun gemini(contents: JSONArray, system: String?): String {
-        val k = key()
-        if (k.isEmpty()) return "Pehle app mein API key daalo."
+    @Volatile private var thinkOk = true
+
+    private fun callGemini(contents: JSONArray, system: String?, k: String, minimal: Boolean): Pair<Int, String> {
         val body = JSONObject().put("contents", contents)
         if (system != null) {
             body.put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+        }
+        if (minimal) {
+            body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
         }
         val c = URL(MODEL_URL).openConnection() as HttpURLConnection
         c.requestMethod = "POST"
@@ -132,13 +141,29 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         c.setRequestProperty("x-goog-api-key", k)
         c.doOutput = true
         c.outputStream.use { it.write(body.toString().toByteArray()) }
-        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
-        val txt = stream.bufferedReader().readText()
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        return Pair(code, stream.bufferedReader().readText())
+    }
+
+    private fun extractText(txt: String): String {
         val parts = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts")
         val sb = StringBuilder()
         for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text", ""))
         return sb.toString()
+    }
+
+    private fun gemini(contents: JSONArray, system: String?): String {
+        val k = key()
+        if (k.isEmpty()) return "Pehle app mein API key daalo."
+        if (thinkOk) {
+            val r = callGemini(contents, system, k, true)
+            if (r.first in 200..299) return extractText(r.second)
+            if (r.first != 400) return extractText(r.second)
+            thinkOk = false
+        }
+        return extractText(callGemini(contents, system, k, false).second)
     }
 
     private fun remember(user: String, model: String) {
@@ -210,6 +235,101 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         } catch (e: Exception) { null }
     }
 
+    // ---------- phone chalane wala madadgaar ----------
+    @Volatile private var agentStopFlag = false
+    @Volatile private var agentBusy = false
+
+    fun stopAgent() {
+        agentStopFlag = true
+    }
+
+    private val agentRules = """
+Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam (task) diya jata hai. Task poora karne ke liye SIRF agla ek kadam JSON mein do. Formats:
+{"type":"tap","x":500,"y":300,"why":"kya dabaya"}
+{"type":"type","text":"jo likhna hai"}
+{"type":"enter"}
+{"type":"scroll","dir":"down"}
+{"type":"back"}
+{"type":"home"}
+{"type":"open_app","name":"app ka naam Roman letters mein"}
+{"type":"done","say":"user ko Hindi mein (Devanagari) batao kya hua"}
+{"type":"ask","say":"user se Hindi mein (Devanagari) kya poochna hai"}
+x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
+Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do.
+"""
+
+    private fun startAgent(task: String) {
+        if (agentBusy) return
+        agentBusy = true
+        agentStopFlag = false
+        Thread {
+            val result = try {
+                runTask(task)
+            } catch (e: Exception) {
+                "काम बीच में रुक गया।"
+            }
+            agentBusy = false
+            say(result)
+        }.start()
+    }
+
+    private fun runTask(task: String): String {
+        val svc = MayaAccess.instance ?: return "पहले एक्सेसिबिलिटी में माया को चालू करो।"
+        val steps = ArrayList<String>()
+        for (n in 1..12) {
+            if (agentStopFlag) return "ठीक है, रुक गई।"
+            Thread.sleep(1300)
+            val b64 = svc.shotBase64() ?: return "स्क्रीन नहीं देख पाई।"
+            val ask = "Task: " + task + "\nAb tak ke kadam: " +
+                (if (steps.isEmpty()) "kuch nahi" else steps.joinToString("; ")) +
+                "\nAgla ek kadam batao."
+            val parts = JSONArray()
+                .put(JSONObject().put("text", ask))
+                .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            val raw = gemini(contents, agentRules)
+            val mm = Regex("\\{[\\s\\S]*\\}").find(raw) ?: return "समझ नहीं पाई।"
+            val j = JSONObject(mm.value)
+            when (j.optString("type")) {
+                "tap" -> {
+                    val size = svc.screenSize()
+                    val x = (j.optDouble("x", 500.0) / 1000.0 * size.first).toFloat()
+                    val y = (j.optDouble("y", 500.0) / 1000.0 * size.second).toFloat()
+                    svc.tap(x, y)
+                    steps.add("tap: " + j.optString("why"))
+                }
+                "type" -> {
+                    svc.typeText(j.optString("text"))
+                    steps.add("likha: " + j.optString("text"))
+                }
+                "enter" -> {
+                    svc.imeEnter()
+                    steps.add("enter dabaya")
+                }
+                "scroll" -> {
+                    svc.scroll(j.optString("dir"))
+                    steps.add("scroll " + j.optString("dir"))
+                }
+                "back" -> {
+                    svc.back()
+                    steps.add("back")
+                }
+                "home" -> {
+                    svc.home()
+                    steps.add("home")
+                }
+                "open_app" -> {
+                    openApp(j.optString("name"))
+                    steps.add("app khola: " + j.optString("name"))
+                }
+                "done" -> return j.optString("say", "हो गया।")
+                "ask" -> return j.optString("say", "आगे क्या करूँ?")
+                else -> return "समझ नहीं पाई।"
+            }
+        }
+        return "काम पूरा नहीं हो पाया, इतना ही कर सकी।"
+    }
+
     // ---------- kaam ----------
     private fun go(i: Intent) {
         ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -250,6 +370,15 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
                     "माया की स्क्रीन खोल रही हूँ, ऊपर तीन लकीर दबाओ।"
                 }
                 "sleep" -> SLEEP
+                "do" -> {
+                    startAgent(a.optString("task"))
+                    "ठीक है, कर रही हूँ।"
+                }
+                "voice" -> {
+                    val mode = if (a.optString("mode") == "natural") "natural" else "fast"
+                    ctx.getSharedPreferences("m", 0).edit().putString("vm", mode).apply()
+                    if (mode == "natural") "अब मैं नेचुरल आवाज़ में बोलूँगी।" else "अब मैं तेज़ आवाज़ में बोलूँगी।"
+                }
                 else -> raw.trim()
             }
         } catch (e: Exception) {

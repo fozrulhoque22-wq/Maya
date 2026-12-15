@@ -22,7 +22,7 @@ class MayaService : Service() {
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
-        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"[unk]\"]"
+        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"off line\", \"go offline\", \"stop\", \"[unk]\"]"
     }
 
     @Volatile private var model: Model? = null
@@ -240,7 +240,7 @@ class MayaService : Service() {
                         ring.addLast(chunk)
                         while (ring.size > 6) ring.poll()
                     }
-                    if (inUtt && (end || quiet >= 10 || utt.size() > 480000)) {
+                    if (inUtt && (end || quiet >= 6 || utt.size() > 480000)) {
                         val pcm = utt.toByteArray()
                         val finalText = if (end) text else partial
                         utt.reset()
@@ -307,7 +307,12 @@ class MayaService : Service() {
             }
             return
         }
-        if (words.contains("offline")) {
+        if (words.contains("stop")) {
+            b.stopAgent()
+            return
+        }
+        if (words.contains("offline") || (words.contains("off") && words.contains("line"))) {
+            b.stopAgent()
             awake = false
             refresh()
             busy = true
@@ -343,6 +348,7 @@ class MayaService : Service() {
         val r = reply.trim()
         if (r.isEmpty() || (r.contains("IGNORE") && r.length < 14)) return
         if (r == Brain.SLEEP) {
+            b.stopAgent()
             awake = false
             refresh()
             b.say("ठीक है, मैं ऑफलाइन जा रही हूँ।")
