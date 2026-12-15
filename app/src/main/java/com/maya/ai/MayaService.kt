@@ -22,10 +22,7 @@ class MayaService : Service() {
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
-        private val SLEEP_WORDS = listOf(
-            "offline", "ऑफलाइन", "ऑफ लाइन", "ofline",
-            "सो जाओ", "so jao", "चुप हो जाओ", "chup ho jao", "बंद हो जाओ"
-        )
+        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"[unk]\"]"
     }
 
     @Volatile private var model: Model? = null
@@ -62,7 +59,12 @@ class MayaService : Service() {
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         startForeground(ID, notification())
-        brain = Brain(this)
+        val b = Brain(this)
+        b.onVoice = { v ->
+            dbg = "awaaz: " + v
+            refresh()
+        }
+        brain = b
         callHelper = CallHelper(this)
         callHelper?.register()
         ensureModel()
@@ -80,7 +82,7 @@ class MayaService : Service() {
         )
         val title = if (awake) "MAYA • ONLINE" else "MAYA • OFFLINE"
         val sub = (if (paused) "App khuli hai · " else "") +
-            (if (awake) "" else "Bulane ke liye bolo: Maya · ") + dbg
+            (if (awake) "Mic chalu, bolo · " else "Mic chalu, Maya bolo · ") + dbg
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(title)
@@ -117,7 +119,7 @@ class MayaService : Service() {
         loading = true
         dbg = "model load ho raha hai"
         refresh()
-        StorageService.unpack(this, "model-hi", "model",
+        StorageService.unpack(this, "model-en", "model-en",
             { m ->
                 model = m
                 loading = false
@@ -167,6 +169,7 @@ class MayaService : Service() {
         var inUtt = false
         var discarding = true
         var silentChunks = 0
+        var quiet = 0
         try {
             rec.startRecording()
             while (!destroyed) {
@@ -196,7 +199,11 @@ class MayaService : Service() {
                 try {
                     var v = vosk
                     if (v == null) {
-                        v = Recognizer(m, RATE.toFloat())
+                        v = try {
+                            Recognizer(m, RATE.toFloat(), GRAMMAR)
+                        } catch (e: Exception) {
+                            Recognizer(m, RATE.toFloat())
+                        }
                         vosk = v
                     }
                     val speakingNow = HumanVoice.playing || System.currentTimeMillis() < HumanVoice.lastEnd + 800
@@ -222,8 +229,11 @@ class MayaService : Service() {
                         text = ""
                         partial = try { JSONObject(v.partialResult).optString("partial", "") } catch (_: Exception) { "" }
                     }
-                    if (!inUtt && (partial.isNotEmpty() || text.isNotEmpty())) {
+                    if (mx < 1200) quiet++ else quiet = 0
+                    val speechNow = partial.isNotEmpty() || text.isNotEmpty() || mx > 2500
+                    if (!inUtt && speechNow) {
                         inUtt = true
+                        quiet = 0
                         utt.reset()
                         for (c in ring) utt.write(c)
                         ring.clear()
@@ -234,12 +244,13 @@ class MayaService : Service() {
                         ring.addLast(chunk)
                         while (ring.size > 6) ring.poll()
                     }
-                    if (inUtt && (end || utt.size() > 480000)) {
+                    if (inUtt && (end || quiet >= 10 || utt.size() > 480000)) {
                         val pcm = utt.toByteArray()
                         val finalText = if (end) text else partial
                         utt.reset()
                         inUtt = false
                         ring.clear()
+                        quiet = 0
                         if (!end) v.reset()
                         onUtterance(finalText, pcm)
                     }
@@ -265,22 +276,34 @@ class MayaService : Service() {
             dbg = "suna: " + t.take(25)
             refresh()
         }
-        if (callHelper?.onSpoken(t, "text") == true) return
-        if (callMode) return
         val b = brain ?: return
+        if (callMode) {
+            if (pcm.size >= 8000 && callHelper?.isRinging() == true && !busy) {
+                busy = true
+                thread {
+                    try {
+                        callHelper?.decide(b.callIntent(pcm))
+                    } finally {
+                        Thread.sleep(300)
+                        busy = false
+                    }
+                }
+            }
+            return
+        }
         val words = t.split(" ").filter { it.isNotEmpty() }
         if (!awake) {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val limit = if (am.isMusicActive) 2 else 6
-            val wake = words.isNotEmpty() && words.size <= limit &&
-                words.any { w -> listOf("maya", "maia", "maiya", "माय", "मया", "मैया").any { w.contains(it) } }
-            if (!wake) return
+            val limit = if (am.isMusicActive) 2 else 4
+            val isWake = t.contains("maya") || t.contains("maia")
+            if (!isWake || words.size > limit) return
             awake = true
             refresh()
             busy = true
+            val more = words.any { it == "[unk]" } || words.size > 2
             thread {
                 try {
-                    if (words.size > 2) command(t, pcm) else b.say("हाँ, बोलो।")
+                    if (more) command(t, pcm) else b.say("हाँ, बोलो।")
                 } finally {
                     Thread.sleep(400)
                     busy = false
@@ -288,7 +311,7 @@ class MayaService : Service() {
             }
             return
         }
-        if (SLEEP_WORDS.any { t.contains(it) }) {
+        if (words.contains("offline")) {
             awake = false
             refresh()
             busy = true
@@ -318,7 +341,7 @@ class MayaService : Service() {
         val b = brain ?: return
         val reply = b.thinkAudio(pcm, hint)
         if (reply == null) {
-            if (hint.isNotBlank()) b.say("कुछ गड़बड़ हो गई, दोबारा बोलो।")
+            b.say("कुछ गड़बड़ हो गई, दोबारा बोलो।")
             return
         }
         val r = reply.trim()

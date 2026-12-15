@@ -110,6 +110,13 @@ class CallHelper(private val svc: MayaService) {
         svc.beginCallListen()
     }
 
+    fun isRinging(): Boolean = ringing
+
+    fun decide(d: String) {
+        if (!ringing) return
+        if (d.contains("ANSWER")) answer() else if (d.contains("REJECT")) reject()
+    }
+
     fun onSpoken(text: String, key: String): Boolean {
         if (!ringing || key != "text") return false
         if (HumanVoice.playing || System.currentTimeMillis() < HumanVoice.lastEnd + 1500) return false

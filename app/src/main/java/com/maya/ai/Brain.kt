@@ -65,10 +65,35 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
     }
 
     // ---------- bolna ----------
+    @Volatile var onVoice: ((String) -> Unit)? = null
+
     fun say(text: String) {
         if (text.isBlank()) return
         val r = HumanVoice.speak(ctx, text)
-        if (r == 0) fallbackTts(text)
+        if (r == 0) {
+            if (ttsReady) {
+                onVoice?.invoke("Google awaaz")
+                fallbackTts(text)
+            } else {
+                onVoice?.invoke("awaaz nahi chali")
+            }
+        } else {
+            onVoice?.invoke("Gemini awaaz")
+        }
+    }
+
+    fun callIntent(pcm: ByteArray): String {
+        return try {
+            val parts = JSONArray()
+                .put(JSONObject().put("text", "Is awaaz ko suno."))
+                .put(JSONObject().put("inline_data", JSONObject()
+                    .put("mime_type", "audio/wav")
+                    .put("data", Base64.encodeToString(wav(pcm), Base64.NO_WRAP))))
+            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            gemini(contents, "User ek aate hue phone call ke baare mein bol raha hai. Agar wo call uthane ko keh raha hai (uthao, utha lo, haan, pick up, receive) to sirf ANSWER likho. Agar wo call kaatne ya reject karne ko keh raha hai (kaat do, cut, reject, nahi, mat uthao) to sirf REJECT likho. Warna sirf NONE likho. Aur kuch mat likho.").trim().uppercase()
+        } catch (e: Exception) {
+            "NONE"
+        }
     }
 
     private fun fallbackTts(text: String) {
