@@ -71,7 +71,10 @@ class CallHelper(private val svc: MayaService) {
     private fun speak(t: String) {
         Thread {
             val r = HumanVoice.speak(svc, t)
-            if (r == 0 && ready) h.post { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call") }
+            if (r == 0 && ready) {
+                HumanVoice.lastEnd = System.currentTimeMillis() + 5000
+                h.post { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call") }
+            }
         }.start()
     }
 
@@ -109,6 +112,7 @@ class CallHelper(private val svc: MayaService) {
 
     fun onSpoken(text: String, key: String): Boolean {
         if (!ringing || key != "text") return false
+        if (HumanVoice.playing || System.currentTimeMillis() < HumanVoice.lastEnd + 1500) return false
         val t = text.lowercase().trim()
         if (t.isEmpty() || t.split(" ").size > 5) return false
         val no = listOf("काट", "कट", "kaat", "reject", "रिजेक्ट", "मत उठा")
@@ -127,26 +131,26 @@ class CallHelper(private val svc: MayaService) {
     private fun answer() {
         ringing = false
         if (svc.checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) {
-            speak("Call uthane ki permission do")
+            speak("कॉल उठाने की अनुमति दो")
             return
         }
         try {
             (svc.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).acceptRingingCall()
         } catch (_: Exception) {
-            speak("Call nahi utha paayi")
+            speak("कॉल नहीं उठा पाई")
         }
     }
 
     private fun reject() {
         ringing = false
         if (svc.checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) {
-            speak("Call kaatne ki permission do")
+            speak("कॉल काटने की अनुमति दो")
             return
         }
         try {
             (svc.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).endCall()
         } catch (_: Exception) {
-            speak("Call nahi kaat paayi")
+            speak("कॉल नहीं काट पाई")
         }
     }
 }

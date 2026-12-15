@@ -17,6 +17,8 @@ object HumanVoice {
 
     @Volatile private var gen = 0
     @Volatile private var track: AudioTrack? = null
+    @Volatile var playing = false
+    @Volatile var lastEnd = 0L
 
     fun stop() {
         gen++
@@ -86,17 +88,23 @@ object HumanVoice {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
         track = t
-        t.write(pcm, 0, pcm.size)
-        t.play()
-        val total = (pcm.size / 2) * 1000L / RATE
-        var waited = 0L
-        while (waited < total + 150 && my == gen) {
-            Thread.sleep(50)
-            waited += 50
+        playing = true
+        try {
+            t.write(pcm, 0, pcm.size)
+            t.play()
+            val total = (pcm.size / 2) * 1000L / RATE
+            var waited = 0L
+            while (waited < total + 150 && my == gen) {
+                Thread.sleep(50)
+                waited += 50
+            }
+        } finally {
+            try { t.stop() } catch (_: Exception) {}
+            try { t.release() } catch (_: Exception) {}
+            if (track === t) track = null
+            playing = false
+            lastEnd = System.currentTimeMillis()
         }
-        try { t.stop() } catch (_: Exception) {}
-        try { t.release() } catch (_: Exception) {}
-        if (track === t) track = null
         return my == gen
     }
 }
