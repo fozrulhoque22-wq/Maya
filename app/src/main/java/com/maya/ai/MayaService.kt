@@ -197,14 +197,10 @@ class MayaService : Service() {
                 }
                 val m = model ?: continue
                 try {
-                    var v = vosk
-                    if (v == null) {
-                        v = try {
-                            Recognizer(m, RATE.toFloat(), GRAMMAR)
-                        } catch (e: Exception) {
-                            Recognizer(m, RATE.toFloat())
-                        }
-                        vosk = v
+                    val v: Recognizer = vosk ?: run {
+                        val nv = try { Recognizer(m, RATE.toFloat(), GRAMMAR) } catch (e: Exception) { Recognizer(m, RATE.toFloat()) }
+                        vosk = nv
+                        nv
                     }
                     val speakingNow = HumanVoice.playing || System.currentTimeMillis() < HumanVoice.lastEnd + 800
                     if (busy || speakingNow || (paused && !callMode)) {
