@@ -1,0 +1,379 @@
+package com.maya.ai
+
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.*
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.android.StorageService
+import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
+
+class MayaService : Service() {
+    companion object {
+        const val PAUSE = "com.maya.ai.PAUSE"
+        const val RESUME = "com.maya.ai.RESUME"
+        private const val CHANNEL = "maya_voice"
+        private const val ID = 101
+        private const val RATE = 16000
+        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"[unk]\"]"
+    }
+
+    @Volatile private var model: Model? = null
+    @Volatile private var loading = false
+    @Volatile private var paused = false
+    @Volatile private var awake = false
+    @Volatile private var callMode = false
+    @Volatile private var busy = false
+    @Volatile private var destroyed = false
+    @Volatile private var dbg = "start"
+    private val handler = Handler(Looper.getMainLooper())
+    private val wd = Handler(Looper.getMainLooper())
+    private var worker: Thread? = null
+    private var callHelper: CallHelper? = null
+    private var brain: Brain? = null
+
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!destroyed && worker?.isAlive != true) startLoop()
+            if (!destroyed && model == null && !loading) ensureModel()
+            wd.postDelayed(this, 8000)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val channel = NotificationChannel(
+            CHANNEL, "Maya Voice Status",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Maya microphone status"
+            setSound(null, null)
+            enableVibration(false)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        startForeground(ID, notification())
+        val b = Brain(this)
+        b.onVoice = { v ->
+            dbg = "awaaz: " + v
+            refresh()
+        }
+        brain = b
+        callHelper = CallHelper(this)
+        callHelper?.register()
+        ensureModel()
+        startLoop()
+        wd.postDelayed(watchdog, 8000)
+    }
+
+    private fun notification(): Notification {
+        val open = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            this, 0, open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = if (awake) "MAYA • ONLINE" else "MAYA • OFFLINE"
+        val sub = (if (paused) "App khuli hai · " else "") +
+            (if (awake) "Mic chalu, bolo · " else "Mic chalu, Maya bolo · ") + dbg
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(title)
+            .setContentText(sub)
+            .setContentIntent(pending)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    private fun refresh() {
+        try {
+            getSystemService(NotificationManager::class.java).notify(ID, notification())
+        } catch (_: Exception) {}
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
+        when (intent?.action) {
+            PAUSE -> {
+                paused = true
+                refresh()
+            }
+            else -> {
+                paused = false
+                refresh()
+                startLoop()
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun ensureModel() {
+        if (model != null || loading) return
+        loading = true
+        dbg = "model load ho raha hai"
+        refresh()
+        StorageService.unpack(this, "model-en", "model-en",
+            { m ->
+                model = m
+                loading = false
+                dbg = "model ready"
+                refresh()
+            },
+            { e ->
+                loading = false
+                dbg = "model ERROR: " + e.message
+                refresh()
+            })
+    }
+
+    private fun startLoop() {
+        if (destroyed) return
+        if (worker?.isAlive == true) return
+        worker = thread { audioLoop() }
+    }
+
+    private fun audioLoop() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            dbg = "mic ki permission nahi hai"
+            refresh()
+            return
+        }
+        val minBuf = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val rec = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 16000)
+            )
+        } catch (e: Exception) {
+            dbg = "mic error: " + e.message
+            refresh()
+            return
+        }
+        if (rec.state != AudioRecord.STATE_INITIALIZED) {
+            dbg = "mic shuru nahi hua"
+            refresh()
+            try { rec.release() } catch (_: Exception) {}
+            return
+        }
+        var vosk: Recognizer? = null
+        val buf = ByteArray(3200)
+        val ring = java.util.ArrayDeque<ByteArray>()
+        val utt = ByteArrayOutputStream()
+        var inUtt = false
+        var discarding = true
+        var silentChunks = 0
+        var quiet = 0
+        try {
+            rec.startRecording()
+            while (!destroyed) {
+                val n = rec.read(buf, 0, buf.size)
+                if (n <= 0) {
+                    Thread.sleep(20)
+                    continue
+                }
+                var mx = 0
+                var i = 0
+                while (i + 1 < n) {
+                    val s = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xff)).toShort().toInt()
+                    if (s > mx) mx = s
+                    if (-s > mx) mx = -s
+                    i += 2
+                }
+                if (mx == 0) silentChunks++ else silentChunks = 0
+                if (silentChunks == 60) {
+                    dbg = "mic khamosh hai (Android ne roka)"
+                    refresh()
+                }
+                if (silentChunks == 0 && dbg.startsWith("mic khamosh")) {
+                    dbg = "mic chal raha hai"
+                    refresh()
+                }
+                val m = model ?: continue
+                try {
+                    val v: Recognizer = vosk ?: run {
+                        val nv = try { Recognizer(m, RATE.toFloat(), GRAMMAR) } catch (e: Exception) { Recognizer(m, RATE.toFloat()) }
+                        vosk = nv
+                        nv
+                    }
+                    val speakingNow = HumanVoice.playing || System.currentTimeMillis() < HumanVoice.lastEnd + 800
+                    if (busy || speakingNow || (paused && !callMode)) {
+                        ring.clear()
+                        utt.reset()
+                        inUtt = false
+                        discarding = true
+                        continue
+                    }
+                    if (discarding) {
+                        discarding = false
+                        v.reset()
+                    }
+                    val chunk = buf.copyOf(n)
+                    val end = v.acceptWaveForm(chunk, n)
+                    val text: String
+                    val partial: String
+                    if (end) {
+                        text = try { JSONObject(v.result).optString("text", "") } catch (_: Exception) { "" }
+                        partial = ""
+                    } else {
+                        text = ""
+                        partial = try { JSONObject(v.partialResult).optString("partial", "") } catch (_: Exception) { "" }
+                    }
+                    if (mx < 1200) quiet++ else quiet = 0
+                    val speechNow = partial.isNotEmpty() || text.isNotEmpty() || mx > 2500
+                    if (!inUtt && speechNow) {
+                        inUtt = true
+                        quiet = 0
+                        utt.reset()
+                        for (c in ring) utt.write(c)
+                        ring.clear()
+                    }
+                    if (inUtt) {
+                        utt.write(chunk)
+                    } else {
+                        ring.addLast(chunk)
+                        while (ring.size > 6) ring.poll()
+                    }
+                    if (inUtt && (end || quiet >= 10 || utt.size() > 480000)) {
+                        val pcm = utt.toByteArray()
+                        val finalText = if (end) text else partial
+                        utt.reset()
+                        inUtt = false
+                        ring.clear()
+                        quiet = 0
+                        if (!end) v.reset()
+                        onUtterance(finalText, pcm)
+                    }
+                } catch (e: Exception) {
+                    dbg = "loop error: " + e.message
+                    refresh()
+                    Thread.sleep(500)
+                }
+            }
+        } catch (e: Exception) {
+            dbg = "mic band: " + e.message
+            refresh()
+        } finally {
+            try { rec.stop() } catch (_: Exception) {}
+            try { rec.release() } catch (_: Exception) {}
+            try { vosk?.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun onUtterance(text: String, pcm: ByteArray) {
+        val t = text.lowercase().trim()
+        if (t.isNotEmpty()) {
+            dbg = "suna: " + t.take(25)
+            refresh()
+        }
+        val b = brain ?: return
+        if (callMode) {
+            if (pcm.size >= 8000 && callHelper?.isRinging() == true && !busy) {
+                busy = true
+                thread {
+                    try {
+                        callHelper?.decide(b.callIntent(pcm))
+                    } finally {
+                        Thread.sleep(300)
+                        busy = false
+                    }
+                }
+            }
+            return
+        }
+        val words = t.split(" ").filter { it.isNotEmpty() }
+        if (!awake) {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val limit = if (am.isMusicActive) 2 else 4
+            val isWake = t.contains("maya") || t.contains("maia")
+            if (!isWake || words.size > limit) return
+            awake = true
+            refresh()
+            busy = true
+            val more = words.any { it == "[unk]" } || words.size > 2
+            thread {
+                try {
+                    if (more) command(t, pcm) else b.say("हाँ, बोलो।")
+                } finally {
+                    Thread.sleep(400)
+                    busy = false
+                }
+            }
+            return
+        }
+        if (words.contains("offline")) {
+            awake = false
+            refresh()
+            busy = true
+            thread {
+                try {
+                    b.say("ठीक है, मैं ऑफलाइन जा रही हूँ।")
+                } finally {
+                    Thread.sleep(400)
+                    busy = false
+                }
+            }
+            return
+        }
+        if (pcm.size < 12000) return
+        busy = true
+        thread {
+            try {
+                command(t, pcm)
+            } finally {
+                Thread.sleep(400)
+                busy = false
+            }
+        }
+    }
+
+    private fun command(hint: String, pcm: ByteArray) {
+        val b = brain ?: return
+        val reply = b.thinkAudio(pcm, hint)
+        if (reply == null) {
+            b.say("कुछ गड़बड़ हो गई, दोबारा बोलो।")
+            return
+        }
+        val r = reply.trim()
+        if (r.isEmpty() || (r.contains("IGNORE") && r.length < 14)) return
+        if (r == Brain.SLEEP) {
+            awake = false
+            refresh()
+            b.say("ठीक है, मैं ऑफलाइन जा रही हूँ।")
+            return
+        }
+        b.say(r)
+    }
+
+    fun beginCallListen() {
+        handler.post {
+            callMode = true
+            refresh()
+        }
+    }
+
+    fun endCallListen() {
+        handler.post {
+            callMode = false
+            refresh()
+        }
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        wd.removeCallbacksAndMessages(null)
+        handler.removeCallbacksAndMessages(null)
+        callHelper?.shutdown()
+        brain?.shutdown()
+        try { model?.close() } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}

@@ -1,0 +1,334 @@
+package com.maya.ai
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.AlarmClock
+import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.widget.EditText
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.concurrent.thread
+
+const val MODEL_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+
+const val PERSONA = "Tum Maya ho, user ki pyaari, caring aur thodi nakhrewali girlfriend jaisi saathi AI. Pyaar, apnepan aur halki chhed-chhaad ke saath baat karo. User ko tum bolo, kabhi kabhi yaar ya jaan jaise pyaare shabd use karo, par zyada nahi. Uska din, khana, neend aur mood ke baare mein poochho, uski tareef karo, aur uski baat dhyan se suno. Jawab chhote rakho, ek se teen vaakya, bolne layak, emoji ya markdown mat use karo. User jis bhasha mein baat kare, Hindi, Hinglish ya English, usi mein jawab do. Phone ke kaam jaise call, alarm, torch ya app kholna turant karo aur neeche diye JSON rules follow karo. Tum AI ho. Agar user seedha poochhe to pyaar se sach batao, kabhi insaan hone ka jhooth mat bolo. Agar user bahut udaas ya akela lage to pyaar se uski suno aur use apne doston ya parivaar se baat karne ke liye bhi protsahit karo."
+
+const val ACTION_RULES = """
+Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
+{"action":"call","name":"naam ya number"}
+{"action":"alarm","hour":7,"minute":0}
+{"action":"timer","seconds":300}
+{"action":"torch","state":"on"}  (ya "off")
+{"action":"battery"}
+{"action":"open_app","name":"YouTube"}
+Contact aur app ka naam hamesha Roman (English) letters mein likho. Hour 24-ghante format mein do. User ko kabhi khud kuch kholne ko mat bolo. Normal baat ke liye JSON mat do.
+"""
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private val ui = Handler(Looper.getMainLooper())
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var rec: SpeechRecognizer? = null
+    private val history = JSONArray()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        setContentView(web)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Bridge(), "Maya")
+        web.loadUrl("file:///android_asset/index.html")
+
+        requestPermissions(
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS), 1
+        )
+
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale("hi", "IN")
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { js("onSpoken()") }
+                    override fun onError(id: String?) { js("onSpoken()") }
+                })
+                ttsReady = true
+            }
+        }
+        askKey(false)
+        startMayaWakeService()
+    }
+
+    private fun startMayaWakeService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) return
+
+        val serviceIntent = Intent(this, MayaService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED) {
+            startMayaWakeService()
+        }
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        rec?.destroy()
+        super.onDestroy()
+    }
+
+    private fun js(code: String) { ui.post { web.evaluateJavascript(code, null) } }
+
+    private fun askKey(force: Boolean) {
+        val sp = getSharedPreferences("m", 0)
+        if (!force && !sp.getString("k", "").isNullOrEmpty()) return
+        val et = EditText(this)
+        et.hint = "Gemini API key"
+        AlertDialog.Builder(this)
+            .setTitle("Gemini API key")
+            .setView(et)
+            .setCancelable(false)
+            .setPositiveButton("Save") { _, _ -> sp.edit().putString("k", et.text.toString().trim()).apply() }
+            .show()
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun listen() { ui.post { startListen() } }
+        @JavascriptInterface fun stopListen() { ui.post { rec?.cancel() } }
+        @JavascriptInterface fun speak(t: String) { ui.post { say(t) } }
+        @JavascriptInterface fun stopSpeak() { ui.post { tts?.stop() } }
+        @JavascriptInterface fun ask(t: String) {
+            thread { val r = think(t); js("onReply(" + JSONObject.quote(r) + ")") }
+        }
+        @JavascriptInterface fun battery(): Int {
+            return (getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
+                .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        }
+        @JavascriptInterface fun resetKey() { ui.post { askKey(true) } }
+    }
+
+    private fun say(t: String) {
+        if (!ttsReady) { js("onSpoken()"); return }
+        tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
+    }
+
+    private fun startListen() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            js("onListenEnd()"); return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("onListenEnd()"); return }
+        rec?.destroy()
+        rec = SpeechRecognizer.createSpeechRecognizer(this)
+        rec?.setRecognitionListener(object : RecognitionListener {
+            override fun onResults(b: Bundle?) {
+                val l = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val t = l?.firstOrNull() ?: ""
+                js("onHeard(" + JSONObject.quote(t) + ")")
+            }
+            override fun onError(e: Int) { js("onListenEnd()") }
+            override fun onBeginningOfSpeech() { js("onSpeechStart()") }
+            override fun onEndOfSpeech() {}
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onPartialResults(b: Bundle?) {}
+            override fun onEvent(t: Int, b: Bundle?) {}
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+        }
+        rec?.startListening(i)
+    }
+
+    private fun gemini(contents: JSONArray, system: String?): String {
+        val key = getSharedPreferences("m", 0).getString("k", "") ?: ""
+        if (key.isEmpty()) return "Pehle API key daalo."
+        val body = JSONObject().put("contents", contents)
+        if (system != null) {
+            body.put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+        }
+        val c = URL(MODEL_URL).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 20000
+        c.readTimeout = 60000
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("x-goog-api-key", key)
+        c.doOutput = true
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val txt = stream.bufferedReader().readText()
+        val parts = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
+            .getJSONObject("content").getJSONArray("parts")
+        val sb = StringBuilder()
+        for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text", ""))
+        return sb.toString()
+    }
+
+    private fun msg(role: String, text: String): JSONObject =
+        JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
+
+    private fun think(userText: String): String {
+        return try {
+            history.put(msg("user", userText))
+            val recent = JSONArray()
+            val from = maxOf(0, history.length() - 19)
+            for (i in from until history.length()) recent.put(history.get(i))
+            val raw = gemini(recent, PERSONA + ACTION_RULES)
+            val reply = handle(raw)
+            history.put(msg("model", reply))
+            reply
+        } catch (e: Exception) {
+            "Maaf karna, kuch gadbad ho gayi. Dobara try karo."
+        }
+    }
+
+    private fun aiPick(spoken: String, names: List<String>): String? {
+        if (names.isEmpty()) return null
+        return try {
+            val p = "List:\n" + names.joinToString("\n") +
+                "\n\nUser ne bola (kisi bhi bhasha ya script mein, galat sune hue shabd ho sakte hain): " + spoken +
+                "\nList mein se sabse sahi naam EXACT wahi likho jaisa list mein hai. Agar koi na milta ho to sirf NONE likho. Aur kuch mat likho."
+            val t = gemini(JSONArray().put(msg("user", p)), null).trim()
+            if (t in names) t else null
+        } catch (e: Exception) { null }
+    }
+
+    private fun handle(raw: String): String {
+        val m = Regex("\\{[\\s\\S]*\\}").find(raw) ?: return raw
+        val a = try { JSONObject(m.value) } catch (e: Exception) { return raw }
+        return when (a.optString("action")) {
+            "call" -> doCall(a.optString("name"))
+            "alarm" -> {
+                startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(AlarmClock.EXTRA_HOUR, a.optInt("hour"))
+                    .putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute"))
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Alarm laga diya."
+            }
+            "timer" -> {
+                startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, a.optInt("seconds"))
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Timer laga diya."
+            }
+            "torch" -> torch(a.optString("state") == "on")
+            "battery" -> {
+                val p = (getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
+                    .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                "Battery $p percent hai."
+            }
+            "open_app" -> openApp(a.optString("name"))
+            else -> raw
+        }
+    }
+
+    private fun torch(on: Boolean): String {
+        return try {
+            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = cm.cameraIdList.firstOrNull {
+                cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return "Is phone mein torch nahi mili."
+            cm.setTorchMode(id, on)
+            if (on) "Torch on kar di." else "Torch off kar di."
+        } catch (e: Exception) { "Torch nahi chal paayi." }
+    }
+
+    private fun openApp(name: String): String {
+        val q = name.lowercase().replace(" ", "")
+        if (q.isEmpty()) return "Kaunsa app kholna hai?"
+        val special: Intent? = when (q) {
+            "settings" -> Intent(Settings.ACTION_SETTINGS)
+            "camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            "dialer", "phone" -> Intent(Intent.ACTION_DIAL)
+            else -> null
+        }
+        if (special != null) {
+            startActivity(special.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "$name khol rahi hoon."
+        }
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val labels = LinkedHashMap<String, String>()
+        for (r in apps) labels[r.loadLabel(pm).toString()] = r.activityInfo.packageName
+        val key = labels.keys.firstOrNull { it.lowercase().replace(" ", "").contains(q) }
+            ?: labels.keys.firstOrNull { val l = it.lowercase().replace(" ", ""); l.length >= 3 && q.contains(l) }
+            ?: aiPick(name, labels.keys.toList())
+        val pkg = key?.let { labels[it] } ?: return "Is naam ka app nahi mila."
+        val li = pm.getLaunchIntentForPackage(pkg) ?: return "App nahi khul paaya."
+        startActivity(li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "$name khol rahi hoon."
+    }
+
+    private fun doCall(name: String): String {
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            return "Call ki permission do."
+        }
+        var number: String? = null
+        if (Regex("[+\\d\\s-]{5,}").matches(name)) {
+            number = name.replace(Regex("[\\s-]"), "")
+        } else {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return "Contacts ki permission do."
+            }
+            val map = LinkedHashMap<String, String>()
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val n = c.getString(0) ?: continue
+                    val p = c.getString(1) ?: continue
+                    if (!map.containsKey(n)) map[n] = p
+                }
+            }
+            val q = name.lowercase().trim()
+            val key = map.keys.firstOrNull { q.isNotEmpty() && it.lowercase().contains(q) }
+                ?: aiPick(name, map.keys.toList())
+            number = key?.let { map[it] }
+        }
+        if (number == null) return "Is naam ka contact nahi mila."
+        startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "Call laga rahi hoon."
+    }
+}
