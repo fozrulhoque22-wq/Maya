@@ -15,6 +15,8 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+class UiItem(val label: String, val clickable: Boolean, val cx: Int, val cy: Int, val node: AccessibilityNodeInfo)
+
 class MayaAccess : AccessibilityService() {
     companion object {
         @Volatile var instance: MayaAccess? = null
@@ -81,6 +83,57 @@ class MayaAccess : AccessibilityService() {
         if (android.os.Build.VERSION.SDK_INT < 30) return false
         val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+    }
+
+    @Volatile var lastItems: List<UiItem> = emptyList()
+
+    private fun hasClickableParent(n: AccessibilityNodeInfo): Boolean {
+        var p = n.parent
+        var d = 0
+        while (p != null && d < 6) {
+            if (p.isClickable) return true
+            p = p.parent
+            d++
+        }
+        return false
+    }
+
+    fun scanUi(): String {
+        val root = rootInActiveWindow ?: return ""
+        val out = ArrayList<UiItem>()
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || out.size >= 60 || depth > 30) return
+            val label = (n.text?.toString() ?: n.contentDescription?.toString() ?: "").trim()
+            if (n.isVisibleToUser && label.isNotEmpty()) {
+                val r = android.graphics.Rect()
+                n.getBoundsInScreen(r)
+                if (r.width() > 0 && r.height() > 0) {
+                    out.add(UiItem(label.take(60), n.isClickable || hasClickableParent(n), r.centerX(), r.centerY(), n))
+                }
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        lastItems = out
+        val sb = StringBuilder()
+        for (i in out.indices) {
+            sb.append("[").append(i).append("] ").append(out[i].label)
+            if (out[i].clickable) sb.append(" (clickable)")
+            sb.append("\n")
+        }
+        return sb.toString()
+    }
+
+    fun clickItem(id: Int): Boolean {
+        val u = lastItems.getOrNull(id) ?: return false
+        var n: AccessibilityNodeInfo? = u.node
+        var d = 0
+        while (n != null && d < 6) {
+            if (n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            n = n.parent
+            d++
+        }
+        return tap(u.cx.toFloat(), u.cy.toFloat())
     }
 
     fun back(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)

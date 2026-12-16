@@ -49,8 +49,9 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"sleep"}  (user offline ho jao, so jao ya chup ho jao bole to)
 {"action":"do","task":"user ka poora kaam, jaise: Spotify mein Believer search karke chalao"}  (kisi app ya browser mein jaakar search, tap ya kholne jaise kaam ke liye)
 {"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
+{"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
-User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho.
+User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho.
 """
 
     init {
@@ -94,7 +95,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
                 .put(JSONObject().put("text", "Is awaaz ko suno."))
                 .put(JSONObject().put("inline_data", JSONObject()
                     .put("mime_type", "audio/wav")
-                    .put("data", Base64.encodeToString(wav(pcm), Base64.NO_WRAP))))
+                    .put("data", Base64.encodeToString(wav(norm(pcm)), Base64.NO_WRAP))))
             val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
             gemini(contents, "User ek aate hue phone call ke baare mein bol raha hai. Agar wo call uthane ko keh raha hai (uthao, utha lo, haan, pick up, receive) to sirf ANSWER likho. Agar wo call kaatne ya reject karne ko keh raha hai (kaat do, cut, reject, nahi, mat uthao) to sirf REJECT likho. Warna sirf NONE likho. Aur kuch mat likho.").trim().uppercase()
         } catch (e: Exception) {
@@ -124,6 +125,15 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
 
     @Volatile private var thinkOk = true
+    @Volatile var lastCode = -1
+
+    fun errorMessage(): String = when (lastCode) {
+        -1 -> "इंटरनेट में दिक्कत है।"
+        429 -> "जेमिनी की लिमिट पूरी हो गई है, थोड़ी देर बाद बोलो।"
+        401, 403 -> "एपीआई की चाबी सही नहीं है।"
+        in 500..599 -> "जेमिनी अभी चल नहीं रहा।"
+        else -> "मुझे ठीक से सुनाई नहीं दिया, ज़रा पास से बोलो।"
+    }
 
     private fun callGemini(contents: JSONArray, system: String?, k: String, minimal: Boolean): Pair<Int, String> {
         val body = JSONObject().put("contents", contents)
@@ -157,13 +167,17 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
     private fun gemini(contents: JSONArray, system: String?): String {
         val k = key()
         if (k.isEmpty()) return "Pehle app mein API key daalo."
+        lastCode = -1
         if (thinkOk) {
             val r = callGemini(contents, system, k, true)
+            lastCode = r.first
             if (r.first in 200..299) return extractText(r.second)
             if (r.first != 400) return extractText(r.second)
             thinkOk = false
         }
-        return extractText(callGemini(contents, system, k, false).second)
+        val r2 = callGemini(contents, system, k, false)
+        lastCode = r2.first
+        return extractText(r2.second)
     }
 
     private fun remember(user: String, model: String) {
@@ -197,7 +211,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
                 .put(JSONObject().put("text", "User ne abhi awaaz mein kaha. Vosk ka andaaza (galat ho sakta hai): " + hint))
                 .put(JSONObject().put("inline_data", JSONObject()
                     .put("mime_type", "audio/wav")
-                    .put("data", Base64.encodeToString(wav(pcm), Base64.NO_WRAP))))
+                    .put("data", Base64.encodeToString(wav(norm(pcm)), Base64.NO_WRAP))))
             c.put(JSONObject().put("role", "user").put("parts", parts))
             val raw = gemini(c, PERSONA + rules)
             val reply = handle(raw)
@@ -206,6 +220,31 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         } catch (e: Exception) {
             if (hint.isNotBlank()) thinkText(hint) else null
         }
+    }
+
+    private fun norm(pcm: ByteArray): ByteArray {
+        var peak = 1
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)).toShort().toInt()
+            val a = if (s < 0) -s else s
+            if (a > peak) peak = a
+            i += 2
+        }
+        if (peak >= 15000) return pcm
+        val f = minOf(15000.0 / peak, 6.0)
+        val out = ByteArray(pcm.size)
+        i = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)).toShort().toInt()
+            var v = (s * f).toInt()
+            if (v > 32767) v = 32767
+            if (v < -32768) v = -32768
+            out[i] = (v and 0xff).toByte()
+            out[i + 1] = ((v shr 8) and 0xff).toByte()
+            i += 2
+        }
+        return out
     }
 
     private fun wav(pcm: ByteArray): ByteArray {
@@ -245,7 +284,9 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     private val agentRules = """
 Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam (task) diya jata hai. Task poora karne ke liye SIRF agla ek kadam JSON mein do. Formats:
+{"type":"click","id":3,"why":"kya dabaya"}
 {"type":"tap","x":500,"y":300,"why":"kya dabaya"}
+{"type":"open_url","url":"https://..."}
 {"type":"type","text":"jo likhna hai"}
 {"type":"enter"}
 {"type":"scroll","dir":"down"}
@@ -254,7 +295,7 @@ Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam 
 {"type":"open_app","name":"app ka naam Roman letters mein"}
 {"type":"done","say":"user ko Hindi mein (Devanagari) batao kya hua"}
 {"type":"ask","say":"user se Hindi mein (Devanagari) kya poochna hai"}
-x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
+Agar screen ke elements ki list di jaye aur jo cheez dabani hai wo usme hai to click id use karo (ye tap se zyada sahi hai); list mein na ho to tap x,y. x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
 Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do.
 """
 
@@ -280,7 +321,8 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
             if (agentStopFlag) return "ठीक है, रुक गई।"
             Thread.sleep(1300)
             val b64 = svc.shotBase64() ?: return "स्क्रीन नहीं देख पाई।"
-            val ask = "Task: " + task + "\nAb tak ke kadam: " +
+            val ui = svc.scanUi()
+            val ask = "Task: " + task + "\nScreen ke elements:\n" + (if (ui.isEmpty()) "(list nahi mili)" else ui) + "\nAb tak ke kadam: " +
                 (if (steps.isEmpty()) "kuch nahi" else steps.joinToString("; ")) +
                 "\nAgla ek kadam batao."
             val parts = JSONArray()
@@ -321,6 +363,16 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                 "open_app" -> {
                     openApp(j.optString("name"))
                     steps.add("app khola: " + j.optString("name"))
+                }
+                "click" -> {
+                    val ok = svc.clickItem(j.optInt("id", -1))
+                    steps.add("click: " + j.optString("why") + (if (ok) "" else " (nahi hua)"))
+                }
+                "open_url" -> {
+                    var u = j.optString("url").trim()
+                    if (!u.startsWith("http")) u = "https://" + u
+                    go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                    steps.add("link khola: " + u)
                 }
                 "done" -> return j.optString("say", "हो गया।")
                 "ask" -> return j.optString("say", "आगे क्या करूँ?")
@@ -370,6 +422,16 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                     "माया की स्क्रीन खोल रही हूँ, ऊपर तीन लकीर दबाओ।"
                 }
                 "sleep" -> SLEEP
+                "open_url" -> {
+                    var u = a.optString("url").trim()
+                    if (u.isEmpty()) {
+                        "कौन सा लिंक खोलना है?"
+                    } else {
+                        if (!u.startsWith("http")) u = "https://" + u
+                        go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                        "लिंक खोल रही हूँ।"
+                    }
+                }
                 "do" -> {
                     startAgent(a.optString("task"))
                     "ठीक है, कर रही हूँ।"

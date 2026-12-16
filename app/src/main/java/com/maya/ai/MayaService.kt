@@ -215,6 +215,7 @@ class MayaService : Service() {
                         v.reset()
                     }
                     val chunk = buf.copyOf(n)
+                    gainInPlace(chunk, n, 4)
                     val end = v.acceptWaveForm(chunk, n)
                     val text: String
                     val partial: String
@@ -225,8 +226,8 @@ class MayaService : Service() {
                         text = ""
                         partial = try { JSONObject(v.partialResult).optString("partial", "") } catch (_: Exception) { "" }
                     }
-                    if (mx < 1200) quiet++ else quiet = 0
-                    val speechNow = partial.isNotEmpty() || text.isNotEmpty() || mx > 2500
+                    if (mx < 700) quiet++ else quiet = 0
+                    val speechNow = partial.isNotEmpty() || text.isNotEmpty() || mx > 1500
                     if (!inUtt && speechNow) {
                         inUtt = true
                         quiet = 0
@@ -263,6 +264,17 @@ class MayaService : Service() {
             try { rec.stop() } catch (_: Exception) {}
             try { rec.release() } catch (_: Exception) {}
             try { vosk?.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun gainInPlace(b: ByteArray, n: Int, g: Int) {
+        var i = 0
+        while (i + 1 < n) {
+            val v = ((b[i + 1].toInt() shl 8) or (b[i].toInt() and 0xff)).toShort().toInt() * g
+            val c = if (v > 32767) 32767 else if (v < -32768) -32768 else v
+            b[i] = (c and 0xff).toByte()
+            b[i + 1] = ((c shr 8) and 0xff).toByte()
+            i += 2
         }
     }
 
@@ -342,7 +354,9 @@ class MayaService : Service() {
         val b = brain ?: return
         val reply = b.thinkAudio(pcm, hint)
         if (reply == null) {
-            b.say("कुछ गड़बड़ हो गई, दोबारा बोलो।")
+            dbg = "gemini code: " + b.lastCode
+            refresh()
+            b.say(b.errorMessage())
             return
         }
         val r = reply.trim()
