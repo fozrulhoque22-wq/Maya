@@ -46,10 +46,11 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"notifications"}  (notification padhne ke liye)
 {"action":"screen","question":"user ka sawal"}  (screen dekhne ke liye)
 {"action":"permissions"}  (user permission dena chahe to)
-{"action":"sleep"}  (user offline ho jao, so jao ya chup ho jao bole to)
+{"action":"sleep"}  (user offline, ऑफलाइन, so jao, chup ho jao, band ho jao, bas ya go offline jaisa kuch bole to turant ye do)
 {"action":"do","task":"user ka poora kaam, jaise: Spotify mein Believer search karke chalao"}  (kisi app ya browser mein jaakar search, tap ya kholne jaise kaam ke liye)
 {"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
 {"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
+{"action":"voice_menu"}  (user awaaz badalna ya awaaz chunna chahe to)
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
 User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho. Tumhare paas phone ki screen dekhne aur dabane ki taakat hai (screen aur do actions). User 'screen dekho', 'padho' ya 'is par click karo' jaisa bole to kabhi 'tumhare saamne kya hai' ya 'dekh rahi hoon' mat bolo, seedha JSON action do.
 """
@@ -87,6 +88,11 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         } else {
             onVoice?.invoke("Gemini awaaz")
         }
+    }
+
+    fun stopSpeaking() {
+        HumanVoice.stop()
+        try { tts?.stop() } catch (_: Exception) {}
     }
 
     fun callIntent(pcm: ByteArray): String {
@@ -437,6 +443,10 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                         go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
                         "लिंक खोल रही हूँ।"
                     }
+                }
+                "voice_menu" -> {
+                    go(Intent(ctx, VoiceActivity::class.java))
+                    "आवाज़ चुनने की स्क्रीन खोल रही हूँ।"
                 }
                 "do" -> {
                     startAgent(a.optString("task"))

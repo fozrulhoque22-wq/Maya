@@ -19,6 +19,9 @@ class MayaService : Service() {
     companion object {
         const val PAUSE = "com.maya.ai.PAUSE"
         const val RESUME = "com.maya.ai.RESUME"
+        const val ACT_OFFLINE = "com.maya.ai.OFFLINE"
+        const val ACT_ONLINE = "com.maya.ai.ONLINE"
+        const val ACT_STOP = "com.maya.ai.STOP"
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
@@ -90,7 +93,22 @@ class MayaService : Service() {
             .setContentIntent(pending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .addAction(act(if (awake) ACT_OFFLINE else ACT_ONLINE, if (awake) "Offline" else "Online"))
+            .addAction(act(ACT_STOP, "Chup"))
+            .addAction(voiceAction())
             .build()
+    }
+
+    private fun act(action: String, label: String): Notification.Action {
+        val i = Intent(this, MayaService::class.java).setAction(action)
+        val p = PendingIntent.getService(this, action.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Action.Builder(android.R.drawable.ic_media_pause, label, p).build()
+    }
+
+    private fun voiceAction(): Notification.Action {
+        val i = Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val p = PendingIntent.getActivity(this, 77, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Action.Builder(android.R.drawable.ic_btn_speak_now, "Awaaz", p).build()
     }
 
     private fun refresh() {
@@ -101,6 +119,21 @@ class MayaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         when (intent?.action) {
+            ACT_OFFLINE -> {
+                brain?.stopAgent()
+                brain?.stopSpeaking()
+                awake = false
+                refresh()
+            }
+            ACT_ONLINE -> {
+                awake = true
+                refresh()
+            }
+            ACT_STOP -> {
+                brain?.stopAgent()
+                brain?.stopSpeaking()
+                refresh()
+            }
             PAUSE -> {
                 paused = true
                 refresh()
@@ -321,6 +354,7 @@ class MayaService : Service() {
         }
         if (words.contains("stop")) {
             b.stopAgent()
+            b.stopSpeaking()
             return
         }
         if (words.contains("offline") || (words.contains("off") && words.contains("line"))) {
