@@ -22,7 +22,7 @@ class MayaService : Service() {
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
-        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"off line\", \"go offline\", \"stop\", \"[unk]\"]"
+        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"off line\", \"go offline\", \"stop\", \"screen\", \"click\", \"tap\", \"[unk]\"]"
     }
 
     @Volatile private var model: Model? = null
@@ -352,7 +352,9 @@ class MayaService : Service() {
 
     private fun command(hint: String, pcm: ByteArray) {
         val b = brain ?: return
-        val reply = b.thinkAudio(pcm, hint)
+        val flag = if (hint.contains("screen")) "SCREEN"
+            else if (hint.contains("click") || hint.contains("tap")) "CLICK" else ""
+        val reply = b.thinkAudio(pcm, hint, flag)
         if (reply == null) {
             dbg = "gemini code: " + b.lastCode
             refresh()

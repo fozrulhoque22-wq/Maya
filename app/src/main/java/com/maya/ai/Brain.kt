@@ -51,7 +51,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
 {"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
-User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho.
+User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho. Tumhare paas phone ki screen dekhne aur dabane ki taakat hai (screen aur do actions). User 'screen dekho', 'padho' ya 'is par click karo' jaisa bole to kabhi 'tumhare saamne kya hai' ya 'dekh rahi hoon' mat bolo, seedha JSON action do.
 """
 
     init {
@@ -203,12 +203,12 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         }
     }
 
-    fun thinkAudio(pcm: ByteArray, hint: String): String? {
+    fun thinkAudio(pcm: ByteArray, hint: String, flag: String = ""): String? {
         return try {
             val c = JSONArray()
             for (i in 0 until history.length()) c.put(history.get(i))
             val parts = JSONArray()
-                .put(JSONObject().put("text", "User ne abhi awaaz mein kaha. Vosk ka andaaza (galat ho sakta hai): " + hint))
+                .put(JSONObject().put("text", "User ne abhi awaaz mein kaha. Vosk ka andaaza (galat ho sakta hai): " + hint + flagNote(flag)))
                 .put(JSONObject().put("inline_data", JSONObject()
                     .put("mime_type", "audio/wav")
                     .put("data", Base64.encodeToString(wav(norm(pcm)), Base64.NO_WRAP))))
@@ -220,6 +220,12 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         } catch (e: Exception) {
             if (hint.isNotBlank()) thinkText(hint) else null
         }
+    }
+
+    private fun flagNote(flag: String): String = when (flag) {
+        "SCREEN" -> "\nUser apni phone ki screen ke baare mein bol raha hai. Tumhare paas screen dekhne ki taakat hai. Zaroor {\"action\":\"screen\",\"question\":\"user ka sawal\"} do. Kabhi 'dekh rahi hoon' ya 'tumhare saamne kya hai' mat bolo."
+        "CLICK" -> "\nUser screen par kuch dabane (click ya tap) ko keh raha hai. Tumhare paas screen dekhne aur dabane ki taakat hai. Zaroor {\"action\":\"do\",\"task\":\"...\"} do. Task mein user ki baat poori likho. Agar user ne naam nahi bataya to task mein likho: screen dekho, jo sabse saaf button ya cheez dikhe use dabao, aur kai options hon to user se unke naam batakar poochho. Kabhi 'tumhare saamne kya hai' mat poochho."
+        else -> ""
     }
 
     private fun norm(pcm: ByteArray): ByteArray {
@@ -296,7 +302,7 @@ Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam 
 {"type":"done","say":"user ko Hindi mein (Devanagari) batao kya hua"}
 {"type":"ask","say":"user se Hindi mein (Devanagari) kya poochna hai"}
 Agar screen ke elements ki list di jaye aur jo cheez dabani hai wo usme hai to click id use karo (ye tap se zyada sahi hai); list mein na ho to tap x,y. x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
-Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do.
+Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do. Agar task mein bina naam ke sirf 'is par click karo' jaisa kaam ho to screen dekho: agar ek hi saaf popup ya button ho (Allow, OK, Play, Next, Skip, Install, Subscribe jaisa) to use dabao; kai options hon to {"type":"ask"} mein screen ke 2 se 3 options ke naam batakar poochho ki kaun sa dabaun. Kabhi mat poochho 'tumhare saamne kya hai'.
 """
 
     private fun startAgent(task: String) {
