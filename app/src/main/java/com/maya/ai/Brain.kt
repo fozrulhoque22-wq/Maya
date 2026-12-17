@@ -95,6 +95,20 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         try { tts?.stop() } catch (_: Exception) {}
     }
 
+    fun confirmWake(pcm: ByteArray, conf: Double): Boolean {
+        return try {
+            val parts = JSONArray()
+                .put(JSONObject().put("text", "Is awaaz mein kya koi insaan 'Maya' (माया) naam se bula raha hai (jaise Maya, Hey Maya, Hi Maya)? Agar haan to sirf YES likho. Agar ye kisi aur baat, TV, gaana ya doosre logon ki baat hai to sirf NO likho."))
+                .put(JSONObject().put("inline_data", JSONObject()
+                    .put("mime_type", "audio/wav")
+                    .put("data", Base64.encodeToString(wav(norm(pcm)), Base64.NO_WRAP))))
+            val c = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            gemini(c, null).trim().uppercase().startsWith("YES")
+        } catch (e: Exception) {
+            conf >= 0.97
+        }
+    }
+
     fun callIntent(pcm: ByteArray): String {
         return try {
             val parts = JSONArray()

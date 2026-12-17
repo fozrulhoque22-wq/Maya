@@ -25,7 +25,7 @@ class MayaService : Service() {
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
-        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"oh maya\", \"offline\", \"off line\", \"go offline\", \"stop\", \"screen\", \"click\", \"tap\", \"[unk]\"]"
+        private const val GRAMMAR = "[\"maya\", \"hey maya\", \"hi maya\", \"oh maya\", \"offline\", \"off line\", \"go offline\", \"stop\", \"screen\", \"click\", \"tap\", \"[unk]\"]"
     }
 
     @Volatile private var model: Model? = null
@@ -203,6 +203,7 @@ class MayaService : Service() {
         var discarding = true
         var silentChunks = 0
         var quiet = 0
+        var lastConf = 0.5
         try {
             rec.startRecording()
             while (!destroyed) {
@@ -232,6 +233,7 @@ class MayaService : Service() {
                 try {
                     val v: Recognizer = vosk ?: run {
                         val nv = try { Recognizer(m, RATE.toFloat(), GRAMMAR) } catch (e: Exception) { Recognizer(m, RATE.toFloat()) }
+                        nv.setWords(true)
                         vosk = nv
                         nv
                     }
@@ -253,7 +255,9 @@ class MayaService : Service() {
                     val text: String
                     val partial: String
                     if (end) {
-                        text = try { JSONObject(v.result).optString("text", "") } catch (_: Exception) { "" }
+                        val resJson = try { JSONObject(v.result) } catch (_: Exception) { null }
+                        text = resJson?.optString("text", "") ?: ""
+                        lastConf = wakeConf(resJson)
                         partial = ""
                     } else {
                         text = ""
@@ -282,7 +286,7 @@ class MayaService : Service() {
                         ring.clear()
                         quiet = 0
                         if (!end) v.reset()
-                        onUtterance(finalText, pcm)
+                        onUtterance(finalText, pcm, if (end) lastConf else 0.5)
                     }
                 } catch (e: Exception) {
                     dbg = "loop error: " + e.message
@@ -311,7 +315,23 @@ class MayaService : Service() {
         }
     }
 
-    private fun onUtterance(text: String, pcm: ByteArray) {
+    private fun wakeConf(j: JSONObject?): Double {
+        if (j == null) return 0.5
+        val arr = j.optJSONArray("result") ?: return 0.5
+        var mn = 1.0
+        var found = false
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optString("word", "") == "maya") {
+                found = true
+                val c = o.optDouble("conf", 0.5)
+                if (c < mn) mn = c
+            }
+        }
+        return if (found) mn else 0.5
+    }
+
+    private fun onUtterance(text: String, pcm: ByteArray, conf: Double) {
         val t = text.lowercase().trim()
         if (t.isNotEmpty()) {
             dbg = "suna: " + t.take(25)
@@ -334,17 +354,23 @@ class MayaService : Service() {
         }
         val words = t.split(" ").filter { it.isNotEmpty() }
         if (!awake) {
+            val core = words.filter { it != "hey" && it != "hi" && it != "oh" }
+            val durMs = pcm.size / 32
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val limit = if (am.isMusicActive) 2 else 4
-            val isWake = t.contains("maya") || t.contains("maia")
-            if (!isWake || words.size > limit) return
-            awake = true
-            refresh()
+            val need = if (am.isMusicActive) 0.95 else 0.85
+            val looksLikeCall = core.size == 1 && core[0] == "maya" && words.size <= 3 && durMs <= 2000 && conf >= need
+            if (!looksLikeCall) return
             busy = true
-            val more = words.any { it == "[unk]" } || words.size > 2
             thread {
                 try {
-                    if (more) command(t, pcm) else b.say("हाँ, बोलो।")
+                    if (b.confirmWake(pcm, conf)) {
+                        awake = true
+                        refresh()
+                        b.say("हाँ, बोलो।")
+                    } else {
+                        dbg = "Maya nahi tha, ignore kiya"
+                        refresh()
+                    }
                 } finally {
                     Thread.sleep(400)
                     busy = false
