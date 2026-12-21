@@ -22,6 +22,7 @@ class MayaService : Service() {
         const val ACT_OFFLINE = "com.maya.ai.OFFLINE"
         const val ACT_ONLINE = "com.maya.ai.ONLINE"
         const val ACT_STOP = "com.maya.ai.STOP"
+        const val ACT_ENROLL = "com.maya.ai.ENROLL"
         private const val CHANNEL = "maya_voice"
         private const val ID = 101
         private const val RATE = 16000
@@ -35,6 +36,9 @@ class MayaService : Service() {
     @Volatile private var callMode = false
     @Volatile private var busy = false
     @Volatile private var destroyed = false
+    @Volatile private var enrolling = false
+    private var enrollUntil = 0L
+    private val enrollBuf = ByteArrayOutputStream()
     @Volatile private var dbg = "start"
     private val handler = Handler(Looper.getMainLooper())
     private val wd = Handler(Looper.getMainLooper())
@@ -70,6 +74,7 @@ class MayaService : Service() {
         brain = b
         callHelper = CallHelper(this)
         callHelper?.register()
+        VoiceLock.init(this)
         ensureModel()
         startLoop()
         wd.postDelayed(watchdog, 8000)
@@ -119,6 +124,9 @@ class MayaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         when (intent?.action) {
+            ACT_ENROLL -> {
+                startEnroll()
+            }
             ACT_OFFLINE -> {
                 brain?.stopAgent()
                 brain?.stopSpeaking()
@@ -229,6 +237,18 @@ class MayaService : Service() {
                     dbg = "mic chal raha hai"
                     refresh()
                 }
+                if (enrolling) {
+                    if (System.currentTimeMillis() < enrollUntil) {
+                        if (mx > 600) {
+                            val ec = buf.copyOf(n)
+                            gainInPlace(ec, n, 4)
+                            enrollBuf.write(ec)
+                        }
+                        continue
+                    }
+                    enrolling = false
+                    finishEnroll()
+                }
                 val m = model ?: continue
                 try {
                     val v: Recognizer = vosk ?: run {
@@ -304,6 +324,64 @@ class MayaService : Service() {
         }
     }
 
+    private fun startEnroll() {
+        enrollBuf.reset()
+        enrollUntil = System.currentTimeMillis() + 15000
+        enrolling = true
+        dbg = "bolo... awaaz yaad ho rahi hai (15 second)"
+        refresh()
+    }
+
+    private fun finishEnroll() {
+        val pcm = enrollBuf.toByteArray()
+        enrollBuf.reset()
+        val m = model
+        thread {
+            if (m == null) {
+                dbg = "model abhi load nahi hua"
+                refresh()
+                return@thread
+            }
+            if (pcm.size < 32000 * 6) {
+                dbg = "bahut kam bole, dobara koshish karo"
+                refresh()
+                return@thread
+            }
+            val e = VoiceLock.embed(m, pcm)
+            if (e == null) {
+                dbg = VoiceLock.status
+                refresh()
+                return@thread
+            }
+            VoiceLock.saveRef(this, e.first)
+            dbg = "awaaz yaad ho gayi, lock chalu"
+            refresh()
+            brain?.say("ठीक है, अब मैं सिर्फ़ तुम्हारी आवाज़ पर जागूँगी।")
+        }
+    }
+
+    private fun isOwner(pcm: ByteArray): Boolean {
+        val ref = VoiceLock.loadRef(this) ?: return true
+        if (!VoiceLock.lockOn(this)) return true
+        val m = model ?: return true
+        val e = VoiceLock.embed(m, pcm)
+        if (e == null) {
+            dbg = VoiceLock.status
+            refresh()
+            return true
+        }
+        if (e.second < 40) {
+            dbg = "bahut chhoti awaaz, ignore"
+            refresh()
+            return false
+        }
+        val d = VoiceLock.dist(ref, e.first)
+        val thr = VoiceLock.thr(this)
+        dbg = "awaaz match " + "%.2f".format(d) + " (limit " + "%.2f".format(thr) + ")"
+        refresh()
+        return d <= thr
+    }
+
     private fun gainInPlace(b: ByteArray, n: Int, g: Int) {
         var i = 0
         while (i + 1 < n) {
@@ -363,6 +441,7 @@ class MayaService : Service() {
             busy = true
             thread {
                 try {
+                    if (!isOwner(pcm)) return@thread
                     if (b.confirmWake(pcm, conf)) {
                         awake = true
                         refresh()
@@ -381,6 +460,8 @@ class MayaService : Service() {
         if (words.contains("stop")) {
             b.stopAgent()
             b.stopSpeaking()
+            awake = false
+            refresh()
             return
         }
         if (words.contains("offline") || (words.contains("off") && words.contains("line"))) {
@@ -402,6 +483,7 @@ class MayaService : Service() {
         busy = true
         thread {
             try {
+                if (!isOwner(pcm)) return@thread
                 command(t, pcm)
             } finally {
                 Thread.sleep(400)

@@ -28,6 +28,11 @@ jobs:
           mkdir -p app/src/main/assets
           mv vosk-model-small-en-us-0.15 app/src/main/assets/model-en
           cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-en/uuid
+      - name: Vosk speaker model
+        run: |
+          if curl -fL -o s.zip https://alphacephei.com/vosk/models/vosk-model-spk-0.4.zip; then
+            (unzip -q s.zip && mv vosk-model-spk-0.4 app/src/main/assets/model-spk && cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-spk/uuid) || true
+          fi
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 

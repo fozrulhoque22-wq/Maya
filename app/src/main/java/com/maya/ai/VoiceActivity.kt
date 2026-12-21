@@ -43,6 +43,10 @@ class VoiceActivity : Activity() {
                 save(sel)
                 finish()
             }
+            .setNeutralButton("Meri awaaz lock") { _, _ ->
+                startActivity(android.content.Intent(this, EnrollActivity::class.java))
+                finish()
+            }
             .setNegativeButton("Band karo") { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()
