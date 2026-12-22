@@ -86,7 +86,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
                 onVoice?.invoke("awaaz nahi chali")
             }
         } else {
-            onVoice?.invoke("Gemini awaaz")
+            onVoice?.invoke(HumanVoice.lastEngine)
         }
     }
 
