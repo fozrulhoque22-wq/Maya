@@ -52,7 +52,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
 {"action":"voice_menu"}  (user awaaz badalna ya awaaz chunna chahe to)
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
-User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho. Tumhare paas phone ki screen dekhne aur dabane ki taakat hai (screen aur do actions). User 'screen dekho', 'padho' ya 'is par click karo' jaisa bole to kabhi 'tumhare saamne kya hai' ya 'dekh rahi hoon' mat bolo, seedha JSON action do.
+User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho. Tumhare paas phone ki screen dekhne aur dabane ki taakat hai (screen aur do actions). User 'screen dekho', 'padho' ya 'is par click karo' jaisa bole to kabhi 'tumhare saamne kya hai' ya 'dekh rahi hoon' mat bolo, seedha JSON action do. ZAROORI [quiet-mode]: Jab user koi kaam bole to koi sawal mat poochho, koi confirmation ya baat mat likho; sirf JSON action do aur apna best andaaza lagao. Sirf paise bhejna, message ya email bhejna, delete karna jaise nuksaan wale kaam par hi ek chhota sawal poochho.
 """
 
     init {
@@ -216,7 +216,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
             c.put(msg("user", userText))
             val raw = gemini(c, PERSONA + rules)
             val reply = handle(raw)
-            remember(userText, reply)
+            remember(userText, if (reply.isEmpty()) "(kaam ho gaya)" else reply)
             reply
         } catch (e: Exception) {
             null
@@ -235,7 +235,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
             c.put(JSONObject().put("role", "user").put("parts", parts))
             val raw = gemini(c, PERSONA + rules)
             val reply = handle(raw)
-            if (!reply.contains("IGNORE")) remember(if (hint.isEmpty()) "(awaaz)" else hint, reply)
+            if (!reply.contains("IGNORE")) remember(if (hint.isEmpty()) "(awaaz)" else hint, if (reply.isEmpty()) "(kaam ho gaya)" else reply)
             reply
         } catch (e: Exception) {
             if (hint.isNotBlank()) thinkText(hint) else null
@@ -244,7 +244,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     private fun flagNote(flag: String): String = when (flag) {
         "SCREEN" -> "\nUser apni phone ki screen ke baare mein bol raha hai. Tumhare paas screen dekhne ki taakat hai. Zaroor {\"action\":\"screen\",\"question\":\"user ka sawal\"} do. Kabhi 'dekh rahi hoon' ya 'tumhare saamne kya hai' mat bolo."
-        "CLICK" -> "\nUser screen par kuch dabane (click ya tap) ko keh raha hai. Tumhare paas screen dekhne aur dabane ki taakat hai. Zaroor {\"action\":\"do\",\"task\":\"...\"} do. Task mein user ki baat poori likho. Agar user ne naam nahi bataya to task mein likho: screen dekho, jo sabse saaf button ya cheez dikhe use dabao, aur kai options hon to user se unke naam batakar poochho. Kabhi 'tumhare saamne kya hai' mat poochho."
+        "CLICK" -> "\nUser screen par kuch dabane (click ya tap) ko keh raha hai. Tumhare paas screen dekhne aur dabane ki taakat hai. Zaroor {\"action\":\"do\",\"task\":\"...\"} do. Task mein user ki baat poori likho. Agar user ne naam nahi bataya to task mein likho: screen dekho, jo sabse saaf button ya cheez dikhe use dabao, aur kai options hon to sabse saaf ya sabse upar wala dabao, sawal mat poochho. Kabhi 'tumhare saamne kya hai' mat poochho."
         else -> ""
     }
 
@@ -319,10 +319,10 @@ Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam 
 {"type":"back"}
 {"type":"home"}
 {"type":"open_app","name":"app ka naam Roman letters mein"}
-{"type":"done","say":"user ko Hindi mein (Devanagari) batao kya hua"}
+{"type":"done","say":""}  (sirf kaam karna tha to say khaali rakho; user ne kuch batane ya padhne ko kaha ho tabhi Hindi mein Devanagari likho)
 {"type":"ask","say":"user se Hindi mein (Devanagari) kya poochna hai"}
 Agar screen ke elements ki list di jaye aur jo cheez dabani hai wo usme hai to click id use karo (ye tap se zyada sahi hai); list mein na ho to tap x,y. x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
-Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do. Agar task mein bina naam ke sirf 'is par click karo' jaisa kaam ho to screen dekho: agar ek hi saaf popup ya button ho (Allow, OK, Play, Next, Skip, Install, Subscribe jaisa) to use dabao; kai options hon to {"type":"ask"} mein screen ke 2 se 3 options ke naam batakar poochho ki kaun sa dabaun. Kabhi mat poochho 'tumhare saamne kya hai'.
+Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do. Agar task mein bina naam ke sirf 'is par click karo' jaisa kaam ho to screen dekho: agar ek hi saaf popup ya button ho (Allow, OK, Play, Next, Skip, Install, Subscribe jaisa) to use dabao; kai options hon to sabse saaf ya sabse upar wala option dabao, sawal mat poochho. Kabhi mat poochho 'tumhare saamne kya hai'.
 """
 
     private fun startAgent(task: String) {
@@ -400,7 +400,7 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                     go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
                     steps.add("link khola: " + u)
                 }
-                "done" -> return j.optString("say", "हो गया।")
+                "done" -> return j.optString("say", "")
                 "ask" -> return j.optString("say", "आगे क्या करूँ?")
                 else -> return "समझ नहीं पाई।"
             }
@@ -424,13 +424,13 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                         .putExtra(AlarmClock.EXTRA_HOUR, a.optInt("hour"))
                         .putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute"))
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-                    "अलार्म लगा दिया।"
+                    ""
                 }
                 "timer" -> {
                     go(Intent(AlarmClock.ACTION_SET_TIMER)
                         .putExtra(AlarmClock.EXTRA_LENGTH, a.optInt("seconds"))
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-                    "टाइमर लगा दिया।"
+                    ""
                 }
                 "torch" -> torch(a.optString("state") == "on")
                 "battery" -> {
@@ -455,16 +455,16 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                     } else {
                         if (!u.startsWith("http")) u = "https://" + u
                         go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
-                        "लिंक खोल रही हूँ।"
+                        ""
                     }
                 }
                 "voice_menu" -> {
                     go(Intent(ctx, VoiceActivity::class.java))
-                    "आवाज़ चुनने की स्क्रीन खोल रही हूँ।"
+                    ""
                 }
                 "do" -> {
                     startAgent(a.optString("task"))
-                    "ठीक है, कर रही हूँ।"
+                    ""
                 }
                 "voice" -> {
                     val mode = if (a.optString("mode") == "natural") "natural" else "fast"
@@ -485,7 +485,7 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                 cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             } ?: return "इस फोन में टॉर्च नहीं मिली।"
             cm.setTorchMode(id, on)
-            if (on) "टॉर्च चालू कर दी।" else "टॉर्च बंद कर दी।"
+            ""
         } catch (e: Exception) { "टॉर्च नहीं चल पाई।" }
     }
 
@@ -500,7 +500,7 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
         }
         if (special != null) {
             go(special)
-            return name + " खोल रही हूँ।"
+            return ""
         }
         val pm = ctx.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -512,7 +512,7 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
         val pkg = key?.let { labels[it] } ?: return "इस नाम का ऐप नहीं मिला।"
         val li = pm.getLaunchIntentForPackage(pkg) ?: return "ऐप नहीं खुल पाया।"
         go(li)
-        return name + " खोल रही हूँ।"
+        return ""
     }
 
     private fun doCall(name: String): String {
@@ -545,7 +545,7 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
         }
         if (number == null) return "इस नाम का कॉन्टैक्ट नहीं मिला।"
         go(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number))))
-        return "कॉल लगा रही हूँ।"
+        return ""
     }
 
     private fun playSong(q: String): String {
@@ -564,11 +564,11 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                   else Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q))
         return try {
             go(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube"))
-            q + " यूट्यूब पर चला रही हूँ।"
+            ""
         } catch (e: Exception) {
             try {
                 go(Intent(Intent.ACTION_VIEW, uri))
-                q + " खोल रही हूँ।"
+                ""
             } catch (e2: Exception) { "गाना नहीं खुल पाया।" }
         }
     }
@@ -577,8 +577,8 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
         if (ctx.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             return "कैमरा की अनुमति दो।"
         }
-        CameraHelper(ctx).capture(front) { m -> Thread { say(m) }.start() }
-        return "स्माइल! फोटो खींच रही हूँ।"
+        CameraHelper(ctx).capture(front) { m -> if (!m.startsWith("Photo kheench li")) Thread { say(m) }.start() }
+        return ""
     }
 
     private fun readNotifications(): String {
