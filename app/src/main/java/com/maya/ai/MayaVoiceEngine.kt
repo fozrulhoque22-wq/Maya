@@ -126,7 +126,7 @@ class MayaVoiceEngine(
 
     private fun splitIntoNaturalPhrases(text: String): List<String> {
         return text
-            .split(Regex("(?<=[।.!?,\n])\s*"))
+            .split(Regex("(?<=[।.!?,\n])\\s*"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .ifEmpty { listOf(text) }
