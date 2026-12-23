@@ -62,6 +62,9 @@ class MainActivity : Activity() {
     private val history = JSONArray()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Maya natural human-like voice hook
+        val mayaVoiceEngine = MayaVoiceEngine(this) { }
+
         super.onCreate(savedInstanceState)
         web = WebView(this)
         setContentView(web)

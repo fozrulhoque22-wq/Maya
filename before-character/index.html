@@ -1,0 +1,260 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Maya</title><style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+:root{--a:#19e6b4;--ar:25,230,180;--mut:#7d8a89;--tx:#e9f4f2}
+body{background:#040707;color:var(--tx);font-family:system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding:10px 14px 10px;gap:8px;position:relative}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 78% 24%,rgba(var(--ar),.10),transparent 55%)}
+body>*{position:relative}
+button{border:0;background:none;font-family:inherit;color:inherit}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+#top{display:flex;align-items:center;justify-content:space-between;height:52px}
+.rb{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#0e1414;border:1px solid rgba(255,255,255,.1);color:var(--a)}
+.gb{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--a);color:#03130e;box-shadow:0 0 0 1px rgba(var(--ar),.5),0 0 18px rgba(var(--ar),.45)}
+.gb.on{animation:gbp 1.2s infinite}
+@keyframes gbp{50%{box-shadow:0 0 0 5px rgba(var(--ar),.25),0 0 26px rgba(var(--ar),.8)}}
+#brand{display:flex;align-items:center;gap:9px;text-align:left}
+.lg{width:26px;height:26px;border-radius:50%;border:2px solid var(--a);box-shadow:0 0 10px rgba(var(--ar),.7),inset 0 0 8px rgba(var(--ar),.6);background:radial-gradient(circle,#0a2b24,#041210)}
+#brand b{display:block;font-size:14px;font-weight:800;letter-spacing:1.5px}
+#brand small{display:block;font-size:8px;color:var(--mut);margin-top:1px}
+
+#stage{flex:0 0 clamp(210px,38vh,290px);position:relative}
+#orbc{position:absolute;right:-18px;top:0;height:100%;aspect-ratio:1/1}
+#pills{position:absolute;left:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.pill{position:relative;display:flex;align-items:center;gap:9px;width:138px;height:36px;padding:0 12px 0 7px;border-radius:20px;background:linear-gradient(90deg,#101717,#0a0f0f);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 0 12px rgba(255,255,255,.04)}
+.pill:active{background:#152020}
+.pi{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--pc);color:var(--pc);flex:none;background:rgba(0,0,0,.4)}
+.pi svg{width:12px;height:12px;stroke-width:2.2}
+.pill span{font-size:10.5px;font-weight:800;letter-spacing:1.2px}
+.cm{position:absolute;left:100%;top:50%;width:44px;height:3px;margin-top:-1.5px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--pc));transform-origin:0 50%;transform:rotate(var(--r));animation:cmv 2.6s ease-in-out infinite;animation-delay:var(--d)}
+.cm::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc)}
+@keyframes cmv{0%,100%{opacity:.55;translate:0 0}50%{opacity:1;translate:10px 0}}
+
+#mid{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 4px}
+#gr{font-size:13px;color:var(--mut)}
+#nm{font-size:30px;font-weight:300;letter-spacing:1px;line-height:1.05;margin-top:-6px}
+#nm b{font-weight:800;color:var(--a);text-shadow:0 0 16px rgba(var(--ar),.5)}
+#st{font-size:12px;color:var(--a);opacity:.85;min-height:15px}
+#stats{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px}
+#stats small{display:block;font-size:8px;letter-spacing:1.5px;color:var(--mut);margin-bottom:2px}
+#stats b{font-size:13px;font-weight:700;white-space:nowrap}
+
+#low{display:flex;align-items:stretch;justify-content:space-between;gap:10px;min-height:84px}
+#br{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px}
+#br small{font-size:8px;letter-spacing:1.5px;color:var(--mut)}
+.bl{border-left:2px solid var(--a);padding-left:8px;font-size:11px;color:#cfdcda;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl.e{border-left-color:#27302f;color:var(--mut)}
+#more{font-size:10px;font-weight:700;color:var(--a);text-align:left}
+#sl{width:142px;flex:none;border-radius:16px;border:1px solid rgba(var(--ar),.45);background:rgba(var(--ar),.06);padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between}
+#sl .h{display:flex;justify-content:space-between;align-items:baseline}
+#sl .h b{font-size:9.5px;font-weight:800;letter-spacing:.6px}
+#sl .h i{font-size:8px;color:var(--a)}
+#sl .ln{height:2px;border-radius:2px;background:rgba(var(--ar),.2);overflow:hidden}
+#sl .ln::after{content:"";display:block;width:45%;height:100%;background:var(--a);animation:ld 2.4s ease-in-out infinite}
+@keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(230%)}}
+#sl .m{display:flex;gap:6px;align-items:center;font-size:9.5px;color:#cfdcda}
+#sl .m::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 6px var(--a);flex:none}
+#sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#nav{height:64px;border-radius:32px;background:#0b1010;border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-around;padding:0 6px}
+.ni{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;color:#6f7b7a;width:56px}
+.ni .ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:-2px}
+.ni.act{color:var(--a)}
+.ni.act .ic{background:var(--a);color:#03130e;box-shadow:0 0 16px rgba(var(--ar),.55)}
+
+#sheet{position:fixed;left:14px;right:14px;bottom:88px;z-index:20;display:none;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:26px;background:#0d1414;border:1px solid rgba(var(--ar),.5);box-shadow:0 0 22px rgba(var(--ar),.25)}
+#sheet.open{display:flex}
+#inp{flex:1;min-width:0;height:40px;background:transparent;border:0;outline:0;color:var(--tx);font-family:inherit;font-size:14px}
+#inp::placeholder{color:var(--mut)}
+#snd{width:40px;height:40px;border-radius:50%;background:var(--a);color:#03130e;display:flex;align-items:center;justify-content:center}
+
+#hist{position:fixed;inset:0;z-index:30;background:rgba(3,6,6,.97);display:none;flex-direction:column;padding:14px}
+#hist.open{display:flex}
+#hh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#hh b{font-size:15px;letter-spacing:2px}
+#hl{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.hm{max-width:86%;padding:9px 12px;border-radius:14px;font-size:13px;line-height:1.4}
+.hm.u{align-self:flex-end;background:rgba(var(--ar),.14);border:1px solid rgba(var(--ar),.35)}
+.hm.m{align-self:flex-start;background:#0f1616;border:1px solid rgba(255,255,255,.1)}
+.he{color:var(--mut);font-size:13px;text-align:center;margin-top:40px}
+@media (prefers-reduced-motion:reduce){.cm,.gb.on,#sl .ln::after{animation:none!important}}
+</style></head><body>
+
+<div id="top">
+<button class="rb" onclick="openHist()" aria-label="History"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+<div id="brand" onclick="cycleVar()"><div class="lg"></div><div><b>MAYA AI</b><small id="vn">Style Variant 1 (Tap)</small></div></div>
+<button class="gb" id="gmic" onclick="toggleMic()" aria-label="Mic"><svg class="i" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
+</div>
+
+<div id="stage">
+<canvas id="orbc"></canvas>
+<div id="pills">
+<button class="pill" style="--pc:#4aa8ff" onclick="send('Koi accha gaana suggest karo')"><div class="pi"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><span>GAANE</span><div class="cm" style="--pc:#4aa8ff;--r:18deg;--d:0s"></div></button>
+<button class="pill" style="--pc:#ffb43c" onclick="send('Padhai mein meri madad karo')"><div class="pi"><svg class="i" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div><span>PADHAI</span><div class="cm" style="--pc:#ffb43c;--r:8deg;--d:-.5s"></div></button>
+<button class="pill" style="--pc:#ffffff" onclick="send('Mujhe apna journal likhna hai, madad karo')"><div class="pi"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div><span>JOURNAL</span><div class="cm" style="--pc:#ffffff;--r:0deg;--d:-1s"></div></button>
+<button class="pill" style="--pc:#19e6b4" onclick="send('Camera kholo')"><div class="pi"><svg class="i" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div><span>CAMERA</span><div class="cm" style="--pc:#19e6b4;--r:-8deg;--d:-1.5s"></div></button>
+<button class="pill" style="--pc:#b07cff" onclick="send('Phone dialer kholo')"><div class="pi"><svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></div><span>PHONE</span><div class="cm" style="--pc:#b07cff;--r:-16deg;--d:-2s"></div></button>
+</div>
+</div>
+
+<div id="mid">
+<div><div id="gr">Good morning,</div><div id="nm"><b>dost</b></div></div>
+<div id="st"></div>
+<div id="stats">
+<div><small>TIME</small><b id="tm">--</b></div>
+<div><small>DATE</small><b id="dm">--</b></div>
+<div><small>BATTERY</small><b id="bt">--</b></div>
+<div><small>MOOD</small><b><span id="me">&#128153;</span> <span id="mood">Sab badhiya</span></b></div>
+</div>
+</div>
+
+<div id="low">
+<div id="br"><small>RECENT</small><div id="b1" class="bl e">Mic dabao ya Chat mein likho</div><div id="b2" class="bl e" style="display:none"></div><button id="more" onclick="openHist()" style="display:none">+0 MORE</button></div>
+<div id="sl"><div class="h"><b>SYSTEM LOG</b><i id="rs">Standby</i></div><div class="ln"></div><div class="m"><span id="sm">Maya ready</span></div></div>
+</div>
+
+<div id="nav">
+<button class="ni act" id="nHome" onclick="goHome()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>Home</button>
+<button class="ni" id="nChat" onclick="openChat()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>Chat</button>
+<button class="ni" id="nVoice" onclick="toggleMic()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></div>Voice</button>
+<button class="ni" id="nHist" onclick="openHist()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></div>History</button>
+<button class="ni" onclick="Maya.permissions()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>Settings</button>
+</div>
+
+<div id="sheet"><input id="inp" type="text" placeholder="Maya se kuch bhi poochho..." autocomplete="off" autocorrect="off" enterkeyhint="send"><button id="snd" onclick="submit()" aria-label="Send"><svg class="i" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button></div>
+
+<div id="hist"><div id="hh"><b>HISTORY</b><button class="rb" onclick="goHome()" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button></div><div id="hl"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const inp=$('inp');
+let listening=false,awake=true,speaking=false,busy=false,lastU='';
+const S={talk:0,hear:0,think:0,listen:0,sleep:0};
+const WAKE=['maya','maia','mayaa','माया','मया','मायाँ'];
+const SLEEP=['offline','ऑफलाइन','ऑफ लाइन','ofline','so jao','सो जाओ','चुप हो जाओ','band ho jao','बंद हो जाओ','चली जाओ','chali jao'];
+function has(t,l){t=t.toLowerCase();return l.some(w=>t.includes(w));}
+
+/* ---------- colour variants ---------- */
+const VARS=[[25,230,180],[74,168,255],[176,124,255],[255,180,60]];
+let vi=0;try{vi=parseInt(localStorage.getItem('mv')||'0')||0;}catch(e){}
+vi=((vi%VARS.length)+VARS.length)%VARS.length;
+let col=VARS[vi].slice(),tgt=VARS[vi].slice();
+function hex2rgb(h){h=h.replace('#','');return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)];}
+function applyVar(){const c=VARS[vi];const r=document.documentElement.style;r.setProperty('--ar',c.join(','));r.setProperty('--a','rgb('+c.join(',')+')');$('vn').textContent='Style Variant '+(vi+1)+' (Tap)';tgt=c.slice();}
+function cycleVar(){vi=(vi+1)%VARS.length;try{localStorage.setItem('mv',vi);}catch(e){}applyVar();}
+function tint(hex,ms){tgt=hex2rgb(hex);clearTimeout(window._tt);window._tt=setTimeout(()=>{tgt=VARS[vi].slice();},ms);}
+applyVar();
+
+/* ---------- particle orb ---------- */
+const cv=$('orbc'),cx=cv.getContext('2d');
+let W=0,H=0;
+function size(){const r=cv.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.max(1,W*d);cv.height=Math.max(1,H*d);cx.setTransform(d,0,0,d,0,0);}
+const N=380,P=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),th=i*2.399963;P.push({x:Math.cos(th)*r,y:y,z:Math.sin(th)*r,ph:Math.random()*6.283,sz:.55+Math.random()*1.1});}
+let ang=0,t0=performance.now();
+function frame(now){
+requestAnimationFrame(frame);
+if(document.hidden||!W)return;
+const dt=Math.min(50,now-t0)/1000;t0=now;
+for(let k=0;k<3;k++)col[k]+=(tgt[k]-col[k])*.08;
+const c=(col[0]|0)+','+(col[1]|0)+','+(col[2]|0);
+const spd=S.sleep?.08:(S.think?1.7:(S.talk?.75:(S.hear?.6:.25)));
+ang+=dt*spd;
+let amp=0;
+if(S.talk)amp=.07+.05*Math.sin(now/90);else if(S.hear)amp=.05+.04*Math.sin(now/70);else if(S.listen)amp=.03*Math.sin(now/400);
+const R=Math.min(W,H)*.40,mx=W/2,my=H/2;
+cx.clearRect(0,0,W,H);
+const g=cx.createRadialGradient(mx,my,R*.1,mx,my,R*1.55);
+g.addColorStop(0,'rgba('+c+','+(S.sleep?.08:.30)+')');g.addColorStop(1,'rgba('+c+',0)');
+cx.fillStyle=g;cx.fillRect(0,0,W,H);
+const ca=Math.cos(ang),sa=Math.sin(ang),ct=.94,st=.34;
+cx.globalCompositeOperation='lighter';
+for(let i=0;i<N;i++){const p=P[i];
+const x=p.x*ca+p.z*sa,z=-p.x*sa+p.z*ca;
+const y2=p.y*ct-z*st,z2=p.y*st+z*ct;
+const jit=(S.hear||S.talk)?(1+.10*Math.sin(now/110+p.ph*3)):1;
+const k=1.6/(2.2-z2*.6),rr=R*(1+amp)*jit*k;
+const a=(S.sleep?.5:1)*(.22+.78*((z2+1)/2));
+cx.fillStyle='rgba('+c+','+a.toFixed(2)+')';
+cx.beginPath();cx.arc(mx+x*rr,my+y2*rr,p.sz*(.7+(z2+1)*.5)*k*1.3,0,6.283);cx.fill();}
+cx.globalCompositeOperation='source-over';}
+window.addEventListener('resize',size);size();setTimeout(size,300);requestAnimationFrame(frame);
+
+/* ---------- history, recent, system log ---------- */
+const hist=[];
+function sys(t){$('sm').textContent=t;}
+function addHist(c,t){hist.push({c:c,t:t});if(hist.length>100)hist.shift();refreshBrief();}
+function refreshBrief(){
+const b1=$('b1'),b2=$('b2'),more=$('more');
+if(!hist.length)return;
+const last=hist.slice(-2);
+b1.className='bl';b1.textContent=(last[0].c==='u'?'Aap: ':'Maya: ')+last[0].t;
+if(last[1]){b2.style.display='block';b2.className='bl';b2.textContent=(last[1].c==='u'?'Aap: ':'Maya: ')+last[1].t;}
+const n=hist.length-2;
+if(n>0){more.style.display='block';more.textContent='+'+n+' MORE';}else{more.style.display='none';}}
+function renderHist(){const l=$('hl');l.innerHTML='';
+if(!hist.length){const e=document.createElement('div');e.className='he';e.textContent='Abhi koi baat nahi hui.';l.appendChild(e);return;}
+hist.forEach(m=>{const d=document.createElement('div');d.className='hm '+m.c;d.textContent=m.t;l.appendChild(d);});
+l.scrollTop=l.scrollHeight;}
+
+/* ---------- screens ---------- */
+function nav(id){['nHome','nChat','nVoice','nHist'].forEach(k=>$(k).classList.toggle('act',k===id));}
+function goHome(){$('hist').classList.remove('open');$('sheet').classList.remove('open');inp.blur();nav('nHome');if(listening)$('nVoice').classList.add('act'),$('nHome').classList.remove('act');}
+function openChat(){$('hist').classList.remove('open');const s=$('sheet');if(s.classList.contains('open')){goHome();return;}s.classList.add('open');nav('nChat');inp.focus();}
+function openHist(){$('sheet').classList.remove('open');renderHist();$('hist').classList.add('open');nav('nHist');}
+
+/* ---------- Maya logic ---------- */
+function setUI(){
+S.listen=(listening&&awake)?1:0;S.sleep=(listening&&!awake)?1:0;
+$('gmic').classList.toggle('on',listening&&awake);
+if(!$('sheet').classList.contains('open')&&!$('hist').classList.contains('open')){nav(listening?'nVoice':'nHome');}
+$('rs').textContent=busy?'Thinking':(!listening?'Standby':(awake?'Listening':'Offline'));
+$('st').textContent=!listening?'Mic dabao, main sunungi':(awake?'Maya online - sun rahi hoon':'Maya offline - Maya bolkar bulao');}
+function again(){if(listening&&!speaking&&!busy)setTimeout(()=>{if(listening&&!speaking&&!busy)Maya.listen();},300);}
+function speak(t){speaking=true;S.talk=1;Maya.speak(t);}
+function react(u,r){
+const x=(' '+u+' '+r+' ').toLowerCase();let m='',em='',c='';
+if(/haha|hehe|mazak|mazaak|funny|मज़ाक|मजाक/.test(x)){m='Haha';em='&#128514;';c='#ffd23d';}
+else if(/maaf|sorry|afsos|dukh|gadbad|nahi mila|nahi ho|माफ|अफसोस|दुख|गड़बड़/.test(x)){m='Udaas';em='&#128546;';c='#5aa8ff';}
+else if(/wow|arre|kamaal|kamal|सच में|अरे|कमाल|वाह/.test(x)){m='Hairaan';em='&#128558;';c='#ffd23d';}
+else if(/badhiya|bahut accha|shukriya|dhanyavaad|thank|congrat|mubarak|namaste|hello| hi |kar di|laga di|kar rahi|khol rahi|बधाई|धन्यवाद|शुक्रिया|नमस्ते|खुश|mast|welcome/.test(x)){m='Happy';em='&#10084;&#65039;';c='#ff6fa5';}
+if(!m)return;
+$('mood').textContent=m;$('me').innerHTML=em;tint(c,2500);}
+function send(t){t=t.trim();if(!t)return;lastU=t;busy=true;S.think=1;setUI();$('st').textContent='Soch rahi hoon...';addHist('u',t);sys('Soch rahi hoon');Maya.ask(t);}
+window.onReply=r=>{busy=false;S.think=0;addHist('m',r);sys('Jawab mil gaya');react(lastU,r);setUI();speak(r);};
+window.onSpoken=()=>{speaking=false;S.talk=0;setUI();again();};
+window.onSpeechStart=()=>{S.hear=1;};
+window.onListenEnd=()=>{S.hear=0;again();};
+window.onHeard=t=>{S.hear=0;if(!t){again();return;}hand(t);};
+function hand(t){
+if(!awake){
+if(has(t,SLEEP)){again();return;}
+if(has(t,WAKE)){awake=true;setUI();sys('Maya online');if(t.trim().split(' ').length>2){send(t);}else{speak('Haan, main online hoon');}}
+else{again();}
+return;}
+if(has(t,SLEEP)){awake=false;setUI();sys('Maya offline');speak('Theek hai, main offline ja rahi hoon');return;}
+send(t);}
+window.stopLoop=()=>{listening=false;speaking=false;busy=false;S.talk=0;S.hear=0;S.think=0;setUI();};
+window.wakeStart=t=>{listening=true;awake=true;setUI();hand(t);};
+function toggleMic(){listening=!listening;
+if(listening){awake=true;Maya.listen();sys('Mic on');}
+else{Maya.stopListen();Maya.stopSpeak();speaking=false;S.talk=0;S.hear=0;sys('Mic off');}
+setUI();}
+function submit(){const v=inp.value.trim();if(!v||busy)return;inp.value='';
+if(speaking){Maya.stopSpeak();speaking=false;S.talk=0;}
+goHome();send(v);}
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
+
+/* ---------- clock, greeting, battery ---------- */
+function clock(){const d=new Date();
+$('tm').textContent=d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+$('dm').textContent=d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});}
+const h=new Date().getHours();
+$('gr').textContent=h<12?'Good morning,':(h<17?'Good afternoon,':'Good evening,');
+clock();setInterval(clock,30000);
+function bat(){try{$('bt').textContent=Maya.battery()+'%';}catch(e){}}
+bat();setInterval(bat,60000);
+setUI();
+</script></body></html>
