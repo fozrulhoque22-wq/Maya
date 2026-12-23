@@ -51,6 +51,9 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
 {"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
 {"action":"voice_menu"}  (user awaaz badalna ya awaaz chunna chahe to)
+{"action":"code","task":"user ka coding kaam, poori detail ke saath"}  (user code likhwana ya pichle code mein badlav karwana chahe to; code ko kabhi bolkar mat sunao)
+{"action":"sms","name":"contact ka naam ya number","text":"bhejne wala sandesh"}  (user SMS bhejne ko bole to)
+Comment ya reply post karne ke liye "do" action use karo aur task mein exact text likho (ek hi comment ya reply).
 {"action":"notif_read","state":"off"}  (user notification apne aap padhna band karne ko bole to "off", chalu karne ko bole to "on")
 Contact aur app ka naam hamesha Roman letters mein likho. Hour 24-ghante format mein do. Normal baat ke liye JSON mat do.
 User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, gaana, doosre log, shor) ya koi saaf baat nahi hai to sirf IGNORE likho. Jab Hindi mein jawab do to Devanagari lipi mein likho. Awaaz dheemi ya adhoori ho to bhi best andaaze se jawab do; kabhi 'sunai nahi diya' ya 'phir se bolo' mat bolo, agar bilkul samajh na aaye to sirf IGNORE likho. Tumhare paas phone ki screen dekhne aur dabane ki taakat hai (screen aur do actions). User 'screen dekho', 'padho' ya 'is par click karo' jaisa bole to kabhi 'tumhare saamne kya hai' ya 'dekh rahi hoon' mat bolo, seedha JSON action do. ZAROORI [quiet-mode]: Jab user koi kaam bole to koi sawal mat poochho, koi confirmation ya baat mat likho; sirf JSON action do aur apna best andaaza lagao. Sirf paise bhejna, message ya email bhejna, delete karna jaise nuksaan wale kaam par hi ek chhota sawal poochho.
@@ -93,6 +96,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     fun stopSpeaking() {
         HumanVoice.stop()
+        cancelSend = true
         MayaNotif.instance?.stopTts()
         try { tts?.stop() } catch (_: Exception) {}
     }
@@ -308,6 +312,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     fun stopAgent() {
         agentStopFlag = true
+        cancelSend = true
     }
 
     private val agentRules = """
@@ -324,7 +329,7 @@ Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam 
 {"type":"done","say":""}  (sirf kaam karna tha to say khaali rakho; user ne kuch batane ya padhne ko kaha ho tabhi Hindi mein Devanagari likho)
 {"type":"ask","say":"user se Hindi mein (Devanagari) kya poochna hai"}
 Agar screen ke elements ki list di jaye aur jo cheez dabani hai wo usme hai to click id use karo (ye tap se zyada sahi hai); list mein na ho to tap x,y. x aur y screenshot ki chaudai aur lambai ka hazaarwa hissa hain (0 se 1000), upar-baayein kone se. Text likhne se pehle us text box par tap karo taaki keyboard khule.
-Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email bhejna, post ya comment karna, kuch delete karna, password ya OTP daalna mat karo. Aisa kuch karna pade to {"type":"ask"} do. Kaam ho jaye to turant done do. Agar task mein bina naam ke sirf 'is par click karo' jaisa kaam ho to screen dekho: agar ek hi saaf popup ya button ho (Allow, OK, Play, Next, Skip, Install, Subscribe jaisa) to use dabao; kai options hon to sabse saaf ya sabse upar wala option dabao, sawal mat poochho. Kabhi mat poochho 'tumhare saamne kya hai'.
+Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna, password ya OTP daalna mat karo. Comment ya reply post karna sirf tab karo jab user ne uska text bataya ho ya khud likhne ko kaha ho, aur sirf ek comment ya ek reply; kai comments par apne aap reply ki jhadi kabhi mat lagao. Message ya email bhejne ke liye {"type":"ask"} do. Baaki risky kaam par bhi {"type":"ask"} do. Kaam ho jaye to turant done do. Agar task mein bina naam ke sirf 'is par click karo' jaisa kaam ho to screen dekho: agar ek hi saaf popup ya button ho (Allow, OK, Play, Next, Skip, Install, Subscribe jaisa) to use dabao; kai options hon to sabse saaf ya sabse upar wala option dabao, sawal mat poochho. Kabhi mat poochho 'tumhare saamne kya hai'.
 """
 
     private fun startAgent(task: String) {
@@ -410,6 +415,130 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
         return "काम पूरा नहीं हो पाया, इतना ही कर सकी।"
     }
 
+    // ---------- coding saathi ----------
+    private fun geminiDeep(contents: JSONArray, system: String?): String {
+        val k = key()
+        if (k.isEmpty()) return "Pehle app mein API key daalo."
+        lastCode = -1
+        val r = callGemini(contents, system, k, false)
+        lastCode = r.first
+        return extractText(r.second)
+    }
+
+    private fun saveCode(name: String, code: String): String? {
+        return try {
+            ctx.openFileOutput("lastcode.txt", Context.MODE_PRIVATE).use { it.write(code.toByteArray()) }
+            ctx.openFileOutput("lastcode_name.txt", Context.MODE_PRIVATE).use { it.write(name.toByteArray()) }
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val v = android.content.ContentValues()
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name)
+                v.put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                v.put(MediaStore.Downloads.RELATIVE_PATH, "Download/Maya-Code")
+                val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+                if (uri != null) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(code.toByteArray()) }
+                    "Download/Maya-Code/" + name
+                } else null
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun codeTask(task: String): String {
+        if (task.isBlank()) return "कौन सा कोड लिखना है?"
+        val prev = try {
+            ctx.openFileInput("lastcode.txt").bufferedReader().readText()
+        } catch (_: Exception) {
+            ""
+        }
+        val prompt = (if (prev.isNotEmpty()) "Pichla code:\n" + prev.take(12000) + "\n\n" else "") + "Kaam: " + task
+        val sys = "Tum ek expert programmer ho. User ke kaam ke hisaab se poora, seedha chalne layak code likho. " +
+            "Output ka format: pehli line sirf 'FILE: naam.extension' (jaise FILE: main.py), phir ek hi code block ``` ke andar poora code. " +
+            "Agar pichla code diya gaya ho aur user usme badlav maange to poora naya code do. " +
+            "Code ke baad ek ya do chhote vaakya mein Hindi mein samjhao. Code ke comments English mein rakho."
+        val raw = try {
+            geminiDeep(JSONArray().put(msg("user", prompt)), sys)
+        } catch (e: Exception) {
+            return "कोड नहीं बन पाया।"
+        }
+        val m = Regex("```[a-zA-Z0-9+#]*\\n([\\s\\S]*?)```").find(raw) ?: return "कोड नहीं बन पाया।"
+        val code = m.groupValues[1].trimEnd()
+        val name = (Regex("FILE:\\s*([A-Za-z0-9_.\\-]+)").find(raw)?.groupValues?.get(1) ?: "code.txt").take(60)
+        val saved = saveCode(name, code)
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+            } catch (_: Exception) {}
+        }
+        try {
+            go(Intent(ctx, CodeActivity::class.java))
+        } catch (_: Exception) {}
+        return "कोड लिख दिया, कॉपी भी हो गया। " + (if (saved != null) "फ़ाइल डाउनलोड के माया कोड फ़ोल्डर में है।" else "")
+    }
+
+    // ---------- SMS ----------
+    @Volatile private var cancelSend = false
+
+    private fun findNumber(name: String): Pair<String, String>? {
+        if (Regex("[+\\d\\s-]{5,}").matches(name)) return Pair(name, name.replace(Regex("[\\s-]"), ""))
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        val map = LinkedHashMap<String, String>()
+        ctx.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val n = c.getString(0) ?: continue
+                val p = c.getString(1) ?: continue
+                if (!map.containsKey(n)) map[n] = p
+            }
+        }
+        val q = name.lowercase().trim()
+        val key = map.keys.firstOrNull { q.isNotEmpty() && it.lowercase().contains(q) }
+            ?: aiPick(name, map.keys.toList())
+            ?: return null
+        val num = map[key] ?: return null
+        return Pair(key, num)
+    }
+
+    private fun sendSms(name: String, text: String): String {
+        if (text.isBlank()) return "कौन सा संदेश भेजना है?"
+        if (ctx.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            go(Intent(ctx, AskPermActivity::class.java).putExtra("perms", arrayOf(Manifest.permission.SEND_SMS)))
+            return "एसएमएस की अनुमति दो, फिर दोबारा बोलो।"
+        }
+        val t = findNumber(name) ?: return "इस नाम का कॉन्टैक्ट नहीं मिला।"
+        cancelSend = false
+        Thread {
+            say(t.first + " को एसएमएस भेज रही हूँ: " + text + "। रोकने के लिए स्टॉप बोलो।")
+            var w = 0
+            while (w < 40 && !cancelSend) {
+                Thread.sleep(100)
+                w++
+            }
+            if (cancelSend) {
+                say("ठीक है, नहीं भेजा।")
+                return@Thread
+            }
+            try {
+                val sm = ctx.getSystemService(android.telephony.SmsManager::class.java)
+                val parts = sm.divideMessage(text)
+                if (parts.size > 1) {
+                    sm.sendMultipartTextMessage(t.second, null, parts, null, null)
+                } else {
+                    sm.sendTextMessage(t.second, null, text, null, null)
+                }
+                say("एसएमएस भेज दिया।")
+            } catch (e: Exception) {
+                say("एसएमएस नहीं जा पाया।")
+            }
+        }.start()
+        return ""
+    }
+
     // ---------- kaam ----------
     private fun go(i: Intent) {
         ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -465,6 +594,8 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, message ya email b
                     ctx.getSharedPreferences("m", 0).edit().putBoolean("nread", on).apply()
                     if (on) "अब नोटिफिकेशन पढ़कर सुनाऊँगी।" else "अब नोटिफिकेशन नहीं पढ़ूँगी।"
                 }
+                "code" -> codeTask(a.optString("task"))
+                "sms" -> sendSms(a.optString("name"), a.optString("text"))
                 "voice_menu" -> {
                     go(Intent(ctx, VoiceActivity::class.java))
                     ""
