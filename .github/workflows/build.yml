@@ -14,6 +14,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          build-tools: '34.0.0'
       - name: Setup Gradle Wrapper
         run: |
           gradle --version || true
@@ -28,7 +31,7 @@ jobs:
       - name: Build Debug APK
         run: |
           chmod +x gradlew 2>/dev/null || true
-          if [ -f ./gradlew ]; then
+          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
             ./gradlew assembleDebug
           else
             gradle assembleDebug
