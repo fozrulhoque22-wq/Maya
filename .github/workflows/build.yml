@@ -18,27 +18,16 @@ jobs:
           java-version: '17'
       - name: Check SDK and accept licenses
         run: |
-          ls -la "$ANDROID_HOME/cmdline-tools" || true
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
           echo "Using: $SDKMANAGER"
           [ -n "$SDKMANAGER" ] && yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
           [ -n "$SDKMANAGER" ] && "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
       - name: Setup Gradle 8.7 Wrapper
         run: |
-          mkdir -p gradle/wrapper
-          cat << 'WRAPPER' > gradle/wrapper/gradle-wrapper.properties
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
-          WRAPPER
-          curl -fsSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
-          cat << 'GW' > gradlew
-          #!/usr/bin/env sh
-          exec java -jar gradle/wrapper/gradle-wrapper.jar "$@"
-          GW
+          rm -rf gradle/wrapper gradlew
+          gradle wrapper --gradle-version 8.7 --distribution-type bin
           chmod +x gradlew
+          ls -lh gradle/wrapper/gradle-wrapper.jar
       - name: Build Debug APK
         run: |
           ./gradlew assembleDebug --stacktrace
