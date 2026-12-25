@@ -1,7 +1,7 @@
 name: Build Hunter AI APK
 on:
   push:
-    branches: [ main ]
+    branches: [main, hunter-ai-base]
   workflow_dispatch:
 
 jobs:
