@@ -22,6 +22,8 @@ class CallHelper(private val svc: MayaService) {
     private var ringing = false
     private var num = ""
     private var registered = false
+    private var answered = false
+    private val lastSms = HashMap<String, Long>()
 
     init {
         tts = TextToSpeech(svc) { s ->
@@ -44,9 +46,16 @@ class CallHelper(private val svc: MayaService) {
                     h.postDelayed({ announce() }, 1200)
                 }
             } else {
+                val wasRinging = ringing
+                val n = num
                 ringing = false
                 num = ""
                 svc.endCallListen()
+                if (st == TelephonyManager.EXTRA_STATE_OFFHOOK) answered = true
+                if (st == TelephonyManager.EXTRA_STATE_IDLE) {
+                    if (wasRinging && !answered) onMissed(n)
+                    answered = false
+                }
             }
         }
     }
@@ -115,6 +124,36 @@ class CallHelper(private val svc: MayaService) {
     fun decide(d: String) {
         if (!ringing) return
         if (d.contains("ANSWER")) answer() else if (d.contains("REJECT")) reject()
+    }
+
+    private fun onMissed(n: String) {
+        Thread {
+            val name0 = lookupName(n)
+            val name = if (name0 != null && !Regex("[+\\d\\s()-]{5,}").matches(name0)) name0 else null
+            speak((name ?: "एक अननोन नंबर") + " का कॉल छूट गया।")
+            val sp = svc.getSharedPreferences("m", 0)
+            if (!sp.getBoolean("msms", false)) return@Thread
+            if (n.filter { it.isDigit() }.length < 8) return@Thread
+            if (name == null && !sp.getBoolean("msmsAll", false)) return@Thread
+            if (svc.checkSelfPermission(android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) return@Thread
+            val now = System.currentTimeMillis()
+            synchronized(lastSms) {
+                val t = lastSms[n]
+                if (t != null && now - t < 1800000L) return@Thread
+                lastSms[n] = now
+            }
+            val text = sp.getString("msmsText", null)
+                ?: "नमस्ते, मैं अभी फ़ोन नहीं उठा पा रहा हूँ। थोड़ी देर में आपसे बात करता हूँ। (माया AI सहायक की ओर से)"
+            try {
+                val sm = svc.getSystemService(android.telephony.SmsManager::class.java)
+                val parts = sm.divideMessage(text)
+                if (parts.size > 1) {
+                    sm.sendMultipartTextMessage(n, null, parts, null, null)
+                } else {
+                    sm.sendTextMessage(n, null, text, null, null)
+                }
+            } catch (_: Exception) {}
+        }.start()
     }
 
     fun onSpoken(text: String, key: String): Boolean {

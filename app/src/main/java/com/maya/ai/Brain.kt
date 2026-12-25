@@ -51,6 +51,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"voice","mode":"natural"}  (ya "fast"; user natural ya tez awaaz maange to)
 {"action":"open_url","url":"https://..."}  (user koi website ya link kholne ko bole to)
 {"action":"voice_menu"}  (user awaaz badalna ya awaaz chunna chahe to)
+{"action":"missed_sms","state":"on","text":"(zaroori nahi) bhejne wala sandesh","all":false}  (user chhoote hue call par caller ko apne aap SMS bhejna chalu ya band karna chahe to; all true ho to unknown number ko bhi)
 {"action":"code","task":"user ka coding kaam, poori detail ke saath"}  (user code likhwana ya pichle code mein badlav karwana chahe to; code ko kabhi bolkar mat sunao)
 {"action":"sms","name":"contact ka naam ya number","text":"bhejne wala sandesh"}  (user SMS bhejne ko bole to)
 Comment ya reply post karne ke liye "do" action use karo aur task mein exact text likho (ek hi comment ya reply).
@@ -596,6 +597,22 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
                 }
                 "code" -> codeTask(a.optString("task"))
                 "sms" -> sendSms(a.optString("name"), a.optString("text"))
+                "missed_sms" -> {
+                    val on = a.optString("state") != "off"
+                    val ed = ctx.getSharedPreferences("m", 0).edit()
+                    ed.putBoolean("msms", on)
+                    if (a.optString("text").isNotBlank()) ed.putString("msmsText", a.optString("text"))
+                    ed.putBoolean("msmsAll", a.optBoolean("all", false))
+                    ed.apply()
+                    if (on && ctx.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+                        go(Intent(ctx, AskPermActivity::class.java).putExtra("perms", arrayOf(Manifest.permission.SEND_SMS)))
+                        "एसएमएस की अनुमति दो, फिर ये चालू हो जाएगा।"
+                    } else if (on) {
+                        "ठीक है, छूटे हुए कॉल पर मैं एसएमएस भेज दूँगी।"
+                    } else {
+                        "ठीक है, अब छूटे कॉल पर एसएमएस नहीं भेजूँगी।"
+                    }
+                }
                 "voice_menu" -> {
                     go(Intent(ctx, VoiceActivity::class.java))
                     ""
