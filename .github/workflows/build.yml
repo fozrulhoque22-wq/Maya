@@ -16,15 +16,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Accept SDK licenses and install packages
+      - name: Check SDK and accept licenses
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          ls -la "$ANDROID_HOME/cmdline-tools" || true
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          echo "Using: $SDKMANAGER"
+          [ -n "$SDKMANAGER" ] && yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+          [ -n "$SDKMANAGER" ] && "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
       - name: Setup Gradle Wrapper
         run: |
-          gradle --version || true
           mkdir -p gradle/wrapper
           cat << 'WRAPPER' > gradle/wrapper/gradle-wrapper.properties
           distributionBase=GRADLE_USER_HOME
