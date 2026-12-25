@@ -20,20 +20,18 @@ jobs:
       - name: Prepare Android SDK and licenses
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          echo "Using SDKMANAGER: ${SDKMANAGER:-none}"
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
             "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           fi
       - name: Build Debug APK
         run: |
-          if [ -x ./gradlew ] && jar tf gradle/wrapper/gradle-wrapper.jar >/dev/null 2>&1; then
-            ./gradlew assembleDebug --stacktrace
+          if command -v gradle >/dev/null 2>&1; then
+            gradle assembleDebug --no-daemon --stacktrace
           else
-            rm -rf gradle/wrapper gradlew
-            gradle wrapper --gradle-version 8.7 --distribution-type bin
-            chmod +x gradlew
-            ./gradlew assembleDebug --stacktrace
+            curl -fsSL "https://services.gradle.org/distributions/gradle-8.7-bin.zip" -o /tmp/gradle-8.7.zip
+            unzip -qo /tmp/gradle-8.7.zip -d /tmp/gradle
+            /tmp/gradle/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace
           fi
       - uses: actions/upload-artifact@v4
         with:
