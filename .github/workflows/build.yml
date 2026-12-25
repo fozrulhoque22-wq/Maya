@@ -23,7 +23,7 @@ jobs:
           echo "Using: $SDKMANAGER"
           [ -n "$SDKMANAGER" ] && yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
           [ -n "$SDKMANAGER" ] && "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
-      - name: Setup Gradle Wrapper
+      - name: Setup Gradle 8.7 Wrapper
         run: |
           mkdir -p gradle/wrapper
           cat << 'WRAPPER' > gradle/wrapper/gradle-wrapper.properties
@@ -33,14 +33,15 @@ jobs:
           zipStoreBase=GRADLE_USER_HOME
           zipStorePath=wrapper/dists
           WRAPPER
+          curl -fsSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+          cat << 'GW' > gradlew
+          #!/usr/bin/env sh
+          exec java -jar gradle/wrapper/gradle-wrapper.jar "$@"
+          GW
+          chmod +x gradlew
       - name: Build Debug APK
         run: |
-          chmod +x gradlew 2>/dev/null || true
-          if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
+          ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: hunter-ai-apk
