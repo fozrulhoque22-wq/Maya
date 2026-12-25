@@ -10,28 +10,32 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Xmx3g"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check SDK and accept licenses
+      - name: Prepare Android SDK and licenses
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          echo "Using: $SDKMANAGER"
-          [ -n "$SDKMANAGER" ] && yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
-          [ -n "$SDKMANAGER" ] && "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
-      - name: Setup Gradle 8.7 Wrapper
-        run: |
-          rm -rf gradle/wrapper gradlew
-          gradle wrapper --gradle-version 8.7 --distribution-type bin
-          chmod +x gradlew
-          ls -lh gradle/wrapper/gradle-wrapper.jar
+          echo "Using SDKMANAGER: ${SDKMANAGER:-none}"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+          fi
       - name: Build Debug APK
         run: |
-          ./gradlew assembleDebug --stacktrace
+          if [ -x ./gradlew ] && jar tf gradle/wrapper/gradle-wrapper.jar >/dev/null 2>&1; then
+            ./gradlew assembleDebug --stacktrace
+          else
+            rm -rf gradle/wrapper gradlew
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+            chmod +x gradlew
+            ./gradlew assembleDebug --stacktrace
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hunter-ai-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
