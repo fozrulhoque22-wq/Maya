@@ -824,4 +824,11 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
     }
+
+    private fun offlineScreenSummary(uiText: String): String {
+        val clean = uiText.trim()
+        if (clean.isEmpty()) return "नेट नहीं है, ऑफलाइन मोड में हूँ।"
+        val shortUi = if (clean.length > 260) clean.substring(0, 260) + "..." else clean
+        return "नेट नहीं है, ऑफलाइन मोड में हूँ। स्क्रीन पर: " + shortUi
+    }
 }

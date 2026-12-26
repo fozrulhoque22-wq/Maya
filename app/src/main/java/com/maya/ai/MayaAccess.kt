@@ -242,4 +242,30 @@ class MayaAccess : AccessibilityService() {
         }, 350)
     }
 
+
+    fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun getScreenContextOfflineFirst(onResult: (mode: String, payload: String) -> Unit) {
+        val uiText = try { scanUi() } catch (_: Exception) { "" }
+        if (!isNetworkAvailable()) {
+            onResult("offline", if (uiText.isBlank()) "ऑफलाइन मोड: स्क्रीन पर कुछ नहीं मिला।" else uiText)
+            return
+        }
+        refreshScreenCache(2500L) { b64 ->
+            if (!b64.isNullOrBlank()) {
+                onResult("online", b64)
+            } else {
+                onResult("offline", if (uiText.isBlank()) "स्क्रीन कैश खाली है, ऑफलाइन UI मोड चालू।" else uiText)
+            }
+        }
+    }
 }
