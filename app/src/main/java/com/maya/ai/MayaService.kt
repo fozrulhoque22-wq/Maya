@@ -46,6 +46,8 @@ class MayaService : Service() {
     private var callHelper: CallHelper? = null
     private var brain: Brain? = null
     private var routineStore: RoutineStore? = null
+    private var docsReader: DocsReader? = null
+    private var lastDocUri: android.net.Uri? = null
     private var lastRoutineMinute: String = ""
 
     private val watchdog = object : Runnable {
@@ -98,6 +100,30 @@ class MayaService : Service() {
             dbg = msg
             refresh()
             brain?.say(msg)
+        }
+    }
+
+    fun setLastDocUri(uri: android.net.Uri?) {
+        lastDocUri = uri
+    }
+
+    private fun handlePhase2Command(text: String): String? {
+        val trimmed = text.trim()
+        val lower = trimmed.lowercase()
+        return when {
+            lower.startsWith("research ") || lower.startsWith("deep research ") -> {
+                val b = brain ?: return "Brain ready nahi hai."
+                val topic = trimmed.substringAfter(" ").trim()
+                if (topic.isEmpty()) return "Kis topic par research karni hai?"
+                DeepResearch(b).run(topic)
+            }
+            lower == "read doc" || lower == "summarize doc" -> {
+                val uri = lastDocUri ?: return "Koi document select nahi hai."
+                val reader = docsReader ?: DocsReader(this).also { docsReader = it }
+                val raw = reader.readText(uri)
+                reader.summarizeLocal(raw)
+            }
+            else -> null
         }
     }
 
@@ -464,7 +490,7 @@ class MayaService : Service() {
         }
         val b = brain ?: return
         if (!callMode && awake && t.isNotBlank()) {
-            handlePhase1Command(t)?.let { reply ->
+            (handlePhase1Command(t) ?: handlePhase2Command(t))?.let { reply ->
                 dbg = reply
                 refresh()
                 b.say(reply)
