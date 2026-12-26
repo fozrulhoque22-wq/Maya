@@ -77,7 +77,14 @@ class MayaAccess : AccessibilityService() {
         val args = Bundle()
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-    }
+    
+        val pkg = rootInActiveWindow?.packageName?.toString() ?: ""
+        if (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                clickWhatsAppSend()
+            }, 400)
+        }
+}
 
     fun imeEnter(): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 30) return false
@@ -169,4 +176,70 @@ class MayaAccess : AccessibilityService() {
         latch.await(5, TimeUnit.SECONDS)
         return out
     }
+
+    fun clickWhatsAppSend(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val ids = listOf(
+            "com.whatsapp:id/send",
+            "com.whatsapp.w4b:id/send"
+        )
+        for (id in ids) {
+            val nodes = root.findAccessibilityNodeInfosByViewId(id)
+            for (n in nodes) {
+                if (n.isEnabled && (n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK))) {
+                    return true
+                }
+                var cur: AccessibilityNodeInfo? = n.parent
+                var hops = 0
+                while (cur != null && hops < 4) {
+                    if (cur.isEnabled && cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return true
+                    }
+                    cur = cur.parent
+                    hops++
+                }
+            }
+        }
+        val labels = listOf("send", "bhejen", "भेजें", "सेंड")
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            val desc = (n.contentDescription?.toString() ?: "").lowercase()
+            val txt = (n.text?.toString() ?: "").lowercase()
+            if (n.isEnabled && labels.any { desc == it || desc.contains(it) || txt == it }) {
+                if (n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                var cur: AccessibilityNodeInfo? = n.parent
+                var hops = 0
+                while (cur != null && hops < 4) {
+                    if (cur.isEnabled && cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                    cur = cur.parent
+                    hops++
+                }
+            }
+            for (i in 0 until n.childCount) {
+                n.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return false
+    }
+
+    fun typeAndSendWhatsApp(text: String, onDone: ((Boolean) -> Unit)? = null) {
+        if (!setText(text)) {
+            onDone?.invoke(false)
+            return
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            val sent = clickWhatsAppSend()
+            if (sent) {
+                onDone?.invoke(true)
+            } else {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    val retry = clickWhatsAppSend() || pressEnter()
+                    onDone?.invoke(retry)
+                }, 450)
+            }
+        }, 350)
+    }
+
 }
