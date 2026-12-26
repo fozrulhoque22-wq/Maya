@@ -66,10 +66,16 @@ class MainActivity : Activity() {
     }
 
     fun addQuickRoutine(title: String, hhMm: String) {
-        RoutineStore(this).addRoutine(title, hhMm)
+        val store = RoutineStore(this)
+        val item = MayaRoutine(
+            id = "r_" + System.currentTimeMillis(),
+            name = title,
+            timeHHmm = hhMm,
+            command = title,
+            enabled = true
+        )
+        store.upsert(item)
     }
-
-
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -82,6 +88,10 @@ class MainActivity : Activity() {
                 )
             } catch (_: SecurityException) {
             }
+            getSharedPreferences("maya_prefs", MODE_PRIVATE)
+                .edit()
+                .putString("last_doc_uri", uri.toString())
+                .apply()
             val svc = Intent(this, MayaService::class.java).apply {
                 putExtra(MayaService.EXTRA_DOC_URI, uri.toString())
             }
@@ -349,6 +359,36 @@ class MainActivity : Activity() {
         @JavascriptInterface fun permissions() { ui.post { askAllPermissions() } }
         @JavascriptInterface fun pickDocument() { ui.post { openDocumentPicker() } }
         @JavascriptInterface fun addRoutine(title: String, hhMm: String) { ui.post { addQuickRoutine(title, hhMm) } }
+        @JavascriptInterface fun routinesJson(): String {
+            return try {
+                val arr = JSONArray()
+                RoutineStore(this@MainActivity).all().forEach { r ->
+                    arr.put(JSONObject().apply {
+                        put("id", r.id)
+                        put("name", r.name)
+                        put("timeHHmm", r.timeHHmm)
+                        put("command", r.command)
+                        put("enabled", r.enabled)
+                    })
+                }
+                arr.toString()
+            } catch (_: Throwable) { "[]" }
+        }
+        @JavascriptInterface fun toggleRoutine(id: String, enabled: Boolean) {
+            ui.post {
+                val store = RoutineStore(this@MainActivity)
+                val cur = store.all().firstOrNull { it.id == id } ?: return@post
+                store.upsert(cur.copy(enabled = enabled))
+            }
+        }
+        @JavascriptInterface fun removeRoutine(id: String) {
+            ui.post { RoutineStore(this@MainActivity).remove(id) }
+        }
+        @JavascriptInterface fun docStatus(): String {
+            return try {
+                getSharedPreferences("maya_prefs", MODE_PRIVATE).getString("last_doc_uri", "") ?: ""
+            } catch (_: Throwable) { "" }
+        }
     }
 
     private fun say(t: String) {
