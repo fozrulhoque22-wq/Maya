@@ -443,6 +443,14 @@ class MayaService : Service() {
             refresh()
         }
         val b = brain ?: return
+        if (!callMode && awake && t.isNotBlank()) {
+            handlePhase1Command(t)?.let { reply ->
+                dbg = reply
+                refresh()
+                b.say(reply)
+                return
+            }
+        }
         if (callMode) {
             if (pcm.size >= 8000 && callHelper?.isRinging() == true && !busy) {
                 busy = true
@@ -521,6 +529,14 @@ class MayaService : Service() {
 
     private fun command(hint: String, pcm: ByteArray) {
         val b = brain ?: return
+        if (hint.isNotBlank()) {
+            handlePhase1Command(hint)?.let { reply ->
+                dbg = reply
+                refresh()
+                b.say(reply)
+                return
+            }
+        }
         val flag = if (hint.contains("screen")) "SCREEN"
             else if (hint.contains("click") || hint.contains("tap")) "CLICK" else ""
         val reply = b.thinkAudio(pcm, hint, flag)
