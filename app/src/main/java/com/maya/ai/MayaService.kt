@@ -100,7 +100,7 @@ class MayaService : Service() {
         if (due.isEmpty()) return
         lastRoutineMinute = now
         for (r in due) {
-            val handled = handlePhase1Command(r.command)
+            val handled = handlePhase1Command(r.command) ?: handlePhase2Command(r.command)
             val msg = handled ?: "Routine ${r.name}: ${r.command}"
             dbg = msg
             refresh()
@@ -110,6 +110,12 @@ class MayaService : Service() {
 
     fun setLastDocUri(uri: android.net.Uri?) {
         lastDocUri = uri
+        try {
+            getSharedPreferences("maya_prefs", MODE_PRIVATE)
+                .edit()
+                .putString("last_doc_uri", uri?.toString() ?: "")
+                .apply()
+        } catch (_: Throwable) {}
     }
 
     private fun handlePhase2Command(text: String): String? {

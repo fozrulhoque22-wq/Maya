@@ -306,17 +306,39 @@ function mayaRefreshPanel() {
   const listEl = document.getElementById("mayaRoutineList");
   if (!listEl) return;
   const rows = window.mayaPanel.routines();
-  if (!rows.length) { listEl.innerHTML = '<div style="color:#8899be;">No routines</div>'; return; }
-  listEl.innerHTML = rows.map(r =>
-    '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid #222a40;">' +
-      '<span>' + (r.timeHHmm || "") + ' - ' + (r.name || "") + '</span>' +
-      '<span>' +
-        '<input type="checkbox" ' + (r.enabled ? "checked" : "") + ' onchange="window.mayaPanel.toggleRoutine('' + r.id + '', this.checked)"> ' +
-        '<button onclick="window.mayaPanel.removeRoutine('' + r.id + '')" style="background:none;color:#ff8a8a;border:none;">del</button>' +
-      '</span>' +
-    '</div>'
-  ).join("");
+  listEl.innerHTML = "";
+  if (!rows.length) {
+    const empty = document.createElement("div");
+    empty.style.color = "#8899be";
+    empty.textContent = "No routines";
+    listEl.appendChild(empty);
+    return;
+  }
+  rows.forEach(r => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid #222a40;";
+    const label = document.createElement("span");
+    label.textContent = (r.timeHHmm || "") + " - " + (r.name || "");
+    const actions = document.createElement("span");
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.checked = !!r.enabled;
+    chk.addEventListener("change", () => window.mayaPanel.toggleRoutine(r.id, chk.checked));
+    const del = document.createElement("button");
+    del.textContent = "del";
+    del.style.cssText = "background:none;color:#ff8a8a;border:none;margin-left:6px;";
+    del.addEventListener("click", () => window.mayaPanel.removeRoutine(r.id));
+    actions.appendChild(chk);
+    actions.appendChild(del);
+    row.appendChild(label);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
 }
+window.addEventListener("focus", () => {
+  const el = document.getElementById("mayaPanel");
+  if (el && el.style.display === "block") mayaRefreshPanel();
+});
 </script>
 
 </body></html>
