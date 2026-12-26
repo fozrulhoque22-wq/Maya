@@ -69,6 +69,19 @@ class MainActivity : Activity() {
         RoutineStore(this).addRoutine(title, hhMm)
     }
 
+
+    inner class MayaBridge {
+        @JavascriptInterface
+        fun pickDocument() {
+            runOnUiThread { openDocumentPicker() }
+        }
+
+        @JavascriptInterface
+        fun addRoutine(title: String, hhMm: String) {
+            runOnUiThread { addQuickRoutine(title, hhMm) }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_PICK_DOC && resultCode == RESULT_OK) {
@@ -103,8 +116,8 @@ class MainActivity : Activity() {
         web = WebView(this)
         setContentView(web)
         web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "Maya")
+        web.settings.domStorageEnabled = true
         web.loadUrl("file:///android_asset/index.html")
 
         requestPermissions(
