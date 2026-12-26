@@ -384,6 +384,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun removeRoutine(id: String) {
             ui.post { RoutineStore(this@MainActivity).remove(id) }
         }
+                @JavascriptInterface fun docName(): String {
+            return try {
+                val raw = docStatus()
+                if (raw.isBlank()) "" else Uri.parse(raw).lastPathSegment ?: raw
+            } catch (_: Throwable) { "" }
+        }
         @JavascriptInterface fun docStatus(): String {
             return try {
                 getSharedPreferences("maya_prefs", MODE_PRIVATE).getString("last_doc_uri", "") ?: ""

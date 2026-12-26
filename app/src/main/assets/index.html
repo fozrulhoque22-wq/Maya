@@ -120,7 +120,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 <button class="ni" id="nChat" onclick="openChat()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>Chat</button>
 <button class="ni" id="nVoice" onclick="toggleMic()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></div>Voice</button>
 <button class="ni" id="nHist" onclick="openHist()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></div>History</button>
-<button class="ni" onclick="Maya.permissions()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>Settings</button>
+<button class="ni" onclick="mayaPickDoc()">Doc</button><button class="ni" onclick="mayaTogglePanel()">Routines</button><button class="ni" onclick="Maya.permissions()"><div class="ic"><svg class="i" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>Settings</button>
 </div>
 
 <div id="sheet"><input id="inp" type="text" placeholder="Maya se kuch bhi poochho..." autocomplete="off" autocorrect="off" enterkeyhint="send"><button id="snd" onclick="submit()" aria-label="Send"><svg class="i" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button></div>
@@ -257,4 +257,66 @@ clock();setInterval(clock,30000);
 function bat(){try{$('bt').textContent=Maya.battery()+'%';}catch(e){}}
 bat();setInterval(bat,60000);
 setUI();
-</script></body></html>
+</script>
+<div id="mayaPanel" style="display:none;position:fixed;left:12px;right:12px;bottom:76px;z-index:99;background:#141824;color:#eef2ff;border:1px solid #2c3550;border-radius:12px;padding:12px;font-size:13px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong>Doc & Routines</strong>
+    <button onclick="mayaTogglePanel()" style="background:none;color:#9fb0d8;border:none;font-size:16px;">x</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+    <button onclick="mayaPickDoc()" style="padding:6px 10px;border-radius:8px;border:1px solid #3d4d75;background:#1f2740;color:#fff;">Pick Doc</button>
+    <span id="mayaDocLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b8c7ea;">No doc</span>
+  </div>
+  <div style="display:flex;gap:6px;margin-bottom:8px;">
+    <input id="rName" placeholder="Routine name" style="flex:1;padding:6px;border-radius:8px;border:1px solid #2c3550;background:#0d1018;color:#fff;">
+    <input id="rTime" placeholder="08:30" style="width:72px;padding:6px;border-radius:8px;border:1px solid #2c3550;background:#0d1018;color:#fff;">
+    <button onclick="mayaAddRoutineUI()" style="padding:6px 10px;border-radius:8px;border:1px solid #3d4d75;background:#1f2740;color:#fff;">Add</button>
+  </div>
+  <div id="mayaRoutineList" style="max-height:150px;overflow:auto;"></div>
+</div>
+<script>
+window.mayaPanel = {
+  pickDoc: () => { if (window.Maya && Maya.pickDocument) Maya.pickDocument(); setTimeout(mayaRefreshPanel, 800); },
+  docName: () => (window.Maya && Maya.docName) ? Maya.docName() : "",
+  routines: () => {
+    try { return JSON.parse((window.Maya && Maya.routinesJson) ? Maya.routinesJson() : "[]"); }
+    catch (e) { return []; }
+  },
+  addRoutine: (name, hhMm) => { if (window.Maya && Maya.addRoutine) Maya.addRoutine(name, hhMm); setTimeout(mayaRefreshPanel, 250); },
+  toggleRoutine: (id, en) => { if (window.Maya && Maya.toggleRoutine) Maya.toggleRoutine(id, !!en); setTimeout(mayaRefreshPanel, 250); },
+  removeRoutine: (id) => { if (window.Maya && Maya.removeRoutine) Maya.removeRoutine(id); setTimeout(mayaRefreshPanel, 250); }
+};
+function mayaPickDoc() { window.mayaPanel.pickDoc(); }
+function mayaTogglePanel() {
+  const el = document.getElementById("mayaPanel");
+  if (!el) return;
+  el.style.display = (el.style.display === "none" || !el.style.display) ? "block" : "none";
+  if (el.style.display === "block") mayaRefreshPanel();
+}
+function mayaAddRoutineUI() {
+  const n = (document.getElementById("rName").value || "").trim();
+  const t = (document.getElementById("rTime").value || "").trim();
+  if (!n || !t) return;
+  window.mayaPanel.addRoutine(n, t);
+  document.getElementById("rName").value = "";
+}
+function mayaRefreshPanel() {
+  const docEl = document.getElementById("mayaDocLabel");
+  if (docEl) docEl.textContent = window.mayaPanel.docName() || "No doc";
+  const listEl = document.getElementById("mayaRoutineList");
+  if (!listEl) return;
+  const rows = window.mayaPanel.routines();
+  if (!rows.length) { listEl.innerHTML = '<div style="color:#8899be;">No routines</div>'; return; }
+  listEl.innerHTML = rows.map(r =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid #222a40;">' +
+      '<span>' + (r.timeHHmm || "") + ' - ' + (r.name || "") + '</span>' +
+      '<span>' +
+        '<input type="checkbox" ' + (r.enabled ? "checked" : "") + ' onchange="window.mayaPanel.toggleRoutine('' + r.id + '', this.checked)"> ' +
+        '<button onclick="window.mayaPanel.removeRoutine('' + r.id + '')" style="background:none;color:#ff8a8a;border:none;">del</button>' +
+      '</span>' +
+    '</div>'
+  ).join("");
+}
+</script>
+
+</body></html>
