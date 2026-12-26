@@ -328,7 +328,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         cancelSend = true
     }
 
-    private val agentRules = "" WhatsApp ya kisi chat mein text type karne ke baad hamesha Send button par tap karo; sirf type ya enter karke mat roko, koi confirmation mat maango."
+private val agentRules = """
 Tum phone chalane wale madadgaar ho. Tumhe phone ki screen ki photo aur ek kaam (task) diya jata hai. Task poora karne ke liye SIRF agla ek kadam JSON mein do. Formats:
 {"type":"click","id":3,"why":"kya dabaya"}
 {"type":"tap","x":500,"y":300,"why":"kya dabaya"}
