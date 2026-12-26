@@ -70,17 +70,6 @@ class MainActivity : Activity() {
     }
 
 
-    inner class MayaBridge {
-        @JavascriptInterface
-        fun pickDocument() {
-            runOnUiThread { openDocumentPicker() }
-        }
-
-        @JavascriptInterface
-        fun addRoutine(title: String, hhMm: String) {
-            runOnUiThread { addQuickRoutine(title, hhMm) }
-        }
-    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -358,6 +347,8 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun resetKey() { ui.post { askKey(true) } }
         @JavascriptInterface fun permissions() { ui.post { askAllPermissions() } }
+        @JavascriptInterface fun pickDocument() { ui.post { openDocumentPicker() } }
+        @JavascriptInterface fun addRoutine(title: String, hhMm: String) { ui.post { addQuickRoutine(title, hhMm) } }
     }
 
     private fun say(t: String) {
