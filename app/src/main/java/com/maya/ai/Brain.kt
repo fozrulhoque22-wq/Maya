@@ -32,6 +32,8 @@ class Brain(private val ctx: Context) {
     private val history = JSONArray()
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private val memoryStore = MemoryStore(ctx.applicationContext)
+    private var activePersonality: MayaPersonality = MayaPersonality.PROFESSIONAL
 
     private val rules = """
 Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
@@ -773,5 +775,22 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
             .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
         val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
         return gemini(contents, "Tum Maya ho. User ne apne phone ki screen ki photo di hai. Jo dikh raha hai use Hindi mein Devanagari lipi mein do se teen chhote vaakya mein batao, bolne layak, emoji ya markdown nahi. Password, OTP ya bank ki jaankari dikhe to use mat padhna.")
+    }
+
+    fun setPersonality(personality: MayaPersonality) {
+        activePersonality = personality
+    }
+
+    fun getPersonality(): MayaPersonality = activePersonality
+
+    fun rememberFact(category: String, key: String, value: String) {
+        memoryStore.upsert(category, key, value)
+    }
+
+    fun buildContextPrefix(): String {
+        val mem = memoryStore.buildPromptContext(limit = 8)
+        return listOf(activePersonality.systemPrompt, mem)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
     }
 }
