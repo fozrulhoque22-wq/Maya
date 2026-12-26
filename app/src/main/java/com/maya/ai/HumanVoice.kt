@@ -115,7 +115,7 @@ object HumanVoice {
             val all = systemVoices(t)
             val pick = all.firstOrNull { it.name == want } ?: all.firstOrNull()
             if (pick != null) t.voice = pick
-            t.setSpeechRate(sp(ctx).getFloat("rate", 1.0f))
+            t.setSpeechRate(sp(ctx).getFloat("rate", 0.97f))
             t.setPitch(sp(ctx).getFloat("pitch", 1.0f))
         } catch (_: Exception) {}
     }
@@ -323,4 +323,25 @@ object HumanVoice {
         }
         return my == gen
     }
+}
+
+fun mayaNormalizeVoice(tts: android.speech.tts.TextToSpeech?, rate: Float = 0.97f, pitch: Float = 1.0f) {
+    val t = tts ?: return
+    try {
+        val voices = t.voices
+        if (voices != null && voices.isNotEmpty()) {
+            val chosen = voices.firstOrNull { v ->
+                v.locale.language.equals("hi", true) &&
+                    !v.name.contains("espeak", true) &&
+                    (v.name.contains("network", true) || v.name.contains("neural", true) || v.quality >= android.speech.tts.Voice.QUALITY_HIGH)
+            } ?: voices.firstOrNull { v ->
+                v.locale.language.equals("hi", true) && !v.name.contains("espeak", true)
+            } ?: voices.firstOrNull { v ->
+                v.locale.toLanguageTag().startsWith("en-IN", true) && !v.name.contains("espeak", true)
+            }
+            if (chosen != null) t.voice = chosen
+        }
+        t.setPitch(pitch)
+        t.setSpeechRate(rate)
+    } catch (_: Exception) {}
 }

@@ -69,8 +69,8 @@ class MayaVoiceEngine(
             }
         }
 
-        engine.setPitch(1.06f)
-        engine.setSpeechRate(0.93f)
+        engine.setPitch(1.0f)
+        engine.setSpeechRate(0.97f)
     }
 
     private fun scoreVoice(voice: Voice): Int {
