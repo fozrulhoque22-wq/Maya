@@ -224,7 +224,21 @@ class MayaAccess : AccessibilityService() {
         return false
     }
 
-    fun typeAndSendWhatsApp(text: String, onDone: ((Boolean) -> Unit)? = null) {
+    
+    fun setText(text: String): Boolean {
+        val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val args = android.os.Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+
+    fun pressEnter(): Boolean {
+        val n = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+    }
+
+fun typeAndSendWhatsApp(text: String, onDone: ((Boolean) -> Unit)? = null) {
         if (!setText(text)) {
             onDone?.invoke(false)
             return
@@ -267,5 +281,15 @@ class MayaAccess : AccessibilityService() {
                 onResult("offline", if (uiText.isBlank()) "स्क्रीन कैश खाली है, ऑफलाइन UI मोड चालू।" else uiText)
             }
         }
+    }
+
+    fun refreshScreenCache(minGapMs: Long = 2500L, onReady: ((String?) -> Unit)? = null) {
+        onReady?.invoke(latestScreenBase64)
+    }
+
+    fun returnToPreviousApp() {
+        try {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        } catch (_: Exception) {}
     }
 }
