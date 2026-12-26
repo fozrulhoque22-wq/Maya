@@ -716,28 +716,49 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
     }
 
     private fun playSong(q: String): String {
-        if (q.isEmpty()) return "कौन सा गाना चलाना है?"
-        var vid: String? = null
-        try {
-            val c = URL("https://www.youtube.com/results?search_query=" + Uri.encode(q)).openConnection() as HttpURLConnection
-            c.connectTimeout = 10000
-            c.readTimeout = 15000
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
-            c.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
-            val html = c.inputStream.bufferedReader().readText()
-            vid = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(html)?.groupValues?.get(1)
-        } catch (e: Exception) {}
-        val uri = if (vid != null) Uri.parse("https://www.youtube.com/watch?v=" + vid)
-                  else Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q))
+        val query = q.trim()
+        if (query.isEmpty()) return "Kaunsa gaana chalana hai?"
         return try {
-            go(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube"))
-            ""
+            val vid = fetchYouTubeVideoId(query)
+            if (vid != null) {
+                val ytApp = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + vid))
+                    .setPackage("com.google.android.youtube")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { go(ytApp) } catch (_: Exception) {
+                    go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + vid + "&autoplay=1"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                "$query YouTube par chala rahi hoon."
+            } else {
+                val searchUri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+                try { go(Intent(Intent.ACTION_VIEW, searchUri).setPackage("com.google.android.youtube").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (_: Exception) { go(Intent(Intent.ACTION_VIEW, searchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                "$query YouTube par khol rahi hoon."
+            }
         } catch (e: Exception) {
             try {
-                go(Intent(Intent.ACTION_VIEW, uri))
-                ""
-            } catch (e2: Exception) { "गाना नहीं खुल पाया।" }
+                val searchUri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+                go(Intent(Intent.ACTION_VIEW, searchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "$query YouTube par khol rahi hoon."
+            } catch (_: Exception) { "Gaana nahi khul paaya." }
         }
+    }
+
+    private fun fetchYouTubeVideoId(query: String): String? {
+        return try {
+            val url = URL("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+            val c = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36")
+            }
+            val html = c.inputStream.bufferedReader().use { it.readText() }
+            c.disconnect()
+            val m1 = Regex("watch\\?v=([A-Za-z0-9_-]{11})").find(html)
+            if (m1 != null) return m1.groupValues[1]
+            val m2 = Regex("\"videoId\"\\s*:\\s*\"([A-Za-z0-9_-]{11})\"").find(html)
+            m2?.groupValues?.get(1)
+        } catch (_: Exception) { null }
     }
 
     private fun photo(front: Boolean): String {
