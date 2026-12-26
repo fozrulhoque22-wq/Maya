@@ -15,6 +15,6 @@ class DeepResearch(private val brain: Brain) {
 
     fun run(topic: String, contextNote: String = ""): String {
         val prompt = buildPrompt(topic, contextNote)
-        return brain.thinkText(prompt).trim()
+        return brain.thinkText(prompt)?.trim().orEmpty().ifEmpty { "Research result nahi aaya." }
     }
 }

@@ -111,9 +111,12 @@ class MayaService : Service() {
         val trimmed = text.trim()
         val lower = trimmed.lowercase()
         return when {
-            lower.startsWith("research ") || lower.startsWith("deep research ") -> {
+            lower.startsWith("deep research ") || lower.startsWith("research ") -> {
                 val b = brain ?: return "Brain ready nahi hai."
-                val topic = trimmed.substringAfter(" ").trim()
+                val topic = when {
+                    lower.startsWith("deep research ") -> trimmed.drop("deep research ".length).trim()
+                    else -> trimmed.drop("research ".length).trim()
+                }
                 if (topic.isEmpty()) return "Kis topic par research karni hai?"
                 DeepResearch(b).run(topic)
             }
