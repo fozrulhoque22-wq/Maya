@@ -24,6 +24,7 @@ class MayaService : Service() {
         const val PAUSE = "com.maya.ai.PAUSE"
         const val RESUME = "com.maya.ai.RESUME"
         const val ACT_OFFLINE = "com.maya.ai.OFFLINE"
+        const val EXTRA_DOC_URI = "com.maya.ai.EXTRA_DOC_URI"
         const val ACT_ONLINE = "com.maya.ai.ONLINE"
         const val ACT_STOP = "com.maya.ai.STOP"
         const val ACT_ENROLL = "com.maya.ai.ENROLL"
@@ -203,6 +204,9 @@ class MayaService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
+        intent?.getStringExtra(EXTRA_DOC_URI)?.let { rawUri ->
+            setLastDocUri(android.net.Uri.parse(rawUri))
+        }
         when (intent?.action) {
             ACT_ENROLL -> {
                 startEnroll()

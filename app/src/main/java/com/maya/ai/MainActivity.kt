@@ -53,6 +53,40 @@ Contact aur app ka naam hamesha Roman (English) letters mein likho. Hour 24-ghan
 """
 
 class MainActivity : Activity() {
+    companion object {
+        private const val REQ_PICK_DOC = 4091
+    }
+
+    fun openDocumentPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, REQ_PICK_DOC)
+    }
+
+    fun addQuickRoutine(title: String, hhMm: String) {
+        RoutineStore(this).addRoutine(title, hhMm)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_DOC && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            val svc = Intent(this, MayaService::class.java).apply {
+                putExtra(MayaService.EXTRA_DOC_URI, uri.toString())
+            }
+            startService(svc)
+        }
+    }
+
     private lateinit var web: WebView
     private val ui = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
