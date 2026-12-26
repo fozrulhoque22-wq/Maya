@@ -69,7 +69,8 @@ class MayaVoiceEngine(
             }
         }
 
-        engine.setPitch(1.0f)
+        mayaNormalizeVoice(engine, 0.96f, 1.0f)
+        // 1.0f)
         engine.setSpeechRate(0.97f)
     }
 
