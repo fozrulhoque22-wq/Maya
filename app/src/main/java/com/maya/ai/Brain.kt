@@ -166,7 +166,8 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     private fun callGemini(contents: JSONArray, system: String?, k: String, minimal: Boolean): Pair<Int, String> {
         val body = JSONObject().put("contents", contents)
-        if (system != null) {
+        val mergedSys = effectiveSystem(system)
+        if (mergedSys.isNotBlank()) {
             body.put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", mergedSys))))
         }
         if (minimal) {
