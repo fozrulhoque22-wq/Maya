@@ -19,6 +19,7 @@ class UiItem(val label: String, val clickable: Boolean, val cx: Int, val cy: Int
 
 class MayaAccess : AccessibilityService() {
     companion object {
+        @Volatile var latestScreenBase64: String? = null
         @Volatile var instance: MayaAccess? = null
     }
 
