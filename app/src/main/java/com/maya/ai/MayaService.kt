@@ -45,10 +45,13 @@ class MayaService : Service() {
     private var worker: Thread? = null
     private var callHelper: CallHelper? = null
     private var brain: Brain? = null
+    private var routineStore: RoutineStore? = null
+    private var lastRoutineMinute: String = ""
 
     private val watchdog = object : Runnable {
         override fun run() {
             if (!destroyed && worker?.isAlive != true) startLoop()
+            checkDueRoutines()
             if (!destroyed && model == null && !loading) ensureModel()
             wd.postDelayed(this, 8000)
         }
@@ -80,6 +83,23 @@ class MayaService : Service() {
         wd.postDelayed(watchdog, 8000)
     }
 
+
+
+    private fun checkDueRoutines() {
+        val store = routineStore ?: RoutineStore(this).also { routineStore = it }
+        val now = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        if (now == lastRoutineMinute) return
+        val due = store.dueAt(now)
+        if (due.isEmpty()) return
+        lastRoutineMinute = now
+        for (r in due) {
+            val handled = handlePhase1Command(r.command)
+            val msg = handled ?: "Routine ${r.name}: ${r.command}"
+            dbg = msg
+            refresh()
+            brain?.say(msg)
+        }
+    }
 
     private fun handlePhase1Command(text: String): String? {
         val b = brain ?: return null
