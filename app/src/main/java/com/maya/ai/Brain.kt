@@ -167,7 +167,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
     private fun callGemini(contents: JSONArray, system: String?, k: String, minimal: Boolean): Pair<Int, String> {
         val body = JSONObject().put("contents", contents)
         if (system != null) {
-            body.put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            body.put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", mergedSys))))
         }
         if (minimal) {
             body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
@@ -191,6 +191,15 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
         val sb = StringBuilder()
         for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text", ""))
         return sb.toString()
+    }
+
+
+    private fun effectiveSystem(system: String?): String {
+        val ctxPrefix = buildContextPrefix()
+        val base = system?.trim().orEmpty()
+        return listOf(ctxPrefix, base)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
     }
 
     private fun gemini(contents: JSONArray, system: String?): String {
