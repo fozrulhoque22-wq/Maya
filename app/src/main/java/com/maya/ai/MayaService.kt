@@ -80,6 +80,33 @@ class MayaService : Service() {
         wd.postDelayed(watchdog, 8000)
     }
 
+
+    private fun handlePhase1Command(text: String): String? {
+        val b = brain ?: return null
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return null
+
+        MayaPersonality.fromCommand(trimmed)?.let { mode ->
+            b.setPersonality(mode)
+            dbg = "mode: ${mode.label}"
+            refresh()
+            return "Mode ${mode.label} kar diya."
+        }
+
+        val lower = trimmed.lowercase()
+        val trigger = listOf("yaad rakho ", "remember ").firstOrNull { lower.startsWith(it) }
+        if (trigger != null) {
+            val fact = trimmed.substring(trigger.length).trim()
+            if (fact.isNotEmpty()) {
+                b.rememberFact("note", "user", fact)
+                dbg = "yaad rakha"
+                refresh()
+                return "Yaad rakh liya."
+            }
+        }
+        return null
+    }
+
     private fun notification(): Notification {
         val open = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
