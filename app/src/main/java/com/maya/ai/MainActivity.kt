@@ -428,6 +428,7 @@ class MainActivity : Activity() {
 
     private fun sayOld(t: String) {
         try {
+            mayaNormalizeVoice(tts, 0.94f, 0.96f)
             val v = tts?.voices?.filter { it.locale.language == "hi" }?.maxByOrNull { it.quality }
             if (v != null) tts?.voice = v
         } catch (_: Exception) {}
