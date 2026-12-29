@@ -28,7 +28,31 @@ class MayaAccess : AccessibilityService() {
         instance = this
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkg = event?.packageName?.toString().orEmpty()
+        if (pkg == "com.android.chrome") {
+            val text = buildString {
+                append(event?.text?.joinToString(" ").orEmpty())
+                append(" ")
+                append(event?.contentDescription?.toString().orEmpty())
+            }.lowercase()
+            val blocked = listOf("sex", "xxx", "porn", "nsfw", "xvideos", "xnxx")
+            if (blocked.any { text.contains(it) }) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val prefs = getSharedPreferences("maya_guard", MODE_PRIVATE)
+                val last = prefs.getLong("maya_chrome_guard_last", 0L)
+                if (now - last > 2000L) {
+                    prefs.edit().putLong("maya_chrome_guard_last", now).apply()
+                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    android.widget.Toast.makeText(
+                        applicationContext,
+                        "Maya: Chrome se bahar",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+}
 
     override fun onInterrupt() {}
 
