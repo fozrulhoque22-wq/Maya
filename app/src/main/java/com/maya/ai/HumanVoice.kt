@@ -3,6 +3,7 @@ package com.maya.ai
 import android.content.Context
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import java.io.File
 
 object HumanVoice {
@@ -13,9 +14,22 @@ object HumanVoice {
 
     private var player: MediaPlayer? = null
 
-    fun playHumanAudio(context: Context, text: String = "", assetName: String? = null): Boolean {
+    fun mode(context: Context? = null): String =
+        context?.getSharedPreferences("maya_voice", Context.MODE_PRIVATE)
+            ?.getString("mode", "natural") ?: "natural"
+
+    fun voiceName(context: Context? = null): String =
+        context?.getSharedPreferences("maya_voice", Context.MODE_PRIVATE)
+            ?.getString("voice_name", "") ?: ""
+
+    fun systemVoices(tts: TextToSpeech? = null): List<Voice> =
+        try { tts?.voices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
+
+    fun speak(context: Context, text: String, assetName: String? = null): Int {
+        if (text.isBlank() && assetName.isNullOrBlank()) return 0
         val appCtx = context.applicationContext
-        val candidates = buildList {
+
+        val files = buildList {
             if (!assetName.isNullOrBlank()) {
                 add(File(appCtx.filesDir, "voice/$assetName"))
                 add(File(appCtx.cacheDir, "voice/$assetName"))
@@ -23,21 +37,17 @@ object HumanVoice {
             add(File(appCtx.filesDir, "voice/reply.mp3"))
             add(File(appCtx.cacheDir, "voice/reply.mp3"))
         }
+        val hit = files.firstOrNull { it.exists() && it.length() > 0L }
+        if (hit != null && playFile(hit)) return 1
 
-        val existingFile = candidates.firstOrNull { it.exists() && it.length() > 0L }
-        if (existingFile != null && playFile(existingFile)) {
-            return true
-        }
-
-        val assetCandidates = buildList {
+        val assets = buildList {
             if (!assetName.isNullOrBlank()) add("voice/$assetName")
             add("voice/reply.mp3")
         }
-        for (path in assetCandidates) {
-            if (playAsset(appCtx, path)) return true
+        for (path in assets) {
+            if (playAsset(appCtx, path)) return 1
         }
-
-        return text.isBlank() && false
+        return 0
     }
 
     fun playFile(file: File): Boolean {
@@ -85,6 +95,11 @@ object HumanVoice {
         playing = false
         lastEnd = System.currentTimeMillis()
     }
+
+    fun shutdown() {
+        stop()
+        isRinging = false
+    }
 }
 
 fun mayaNormalizeVoice(
@@ -116,8 +131,8 @@ fun mayaNormalizeVoice(
                     if (tag.startsWith("en-IN", true)) score += 10
                     if (name.contains("neural") || name.contains("wavenet") || name.contains("network")) score += 50
                     if (name.contains("female") || name.contains("hie") || name.contains("hid") || name.contains("sfg") || name.contains("tdf")) score += 25
-                    if (v.quality >= android.speech.tts.Voice.QUALITY_VERY_HIGH) score += 25
-                    else if (v.quality >= android.speech.tts.Voice.QUALITY_HIGH) score += 15
+                    if (v.quality >= Voice.QUALITY_VERY_HIGH) score += 25
+                    else if (v.quality >= Voice.QUALITY_HIGH) score += 15
                     score
                 }
             if (chosen != null) {
