@@ -69,9 +69,7 @@ class MayaVoiceEngine(
             }
         }
 
-        mayaNormalizeVoice(engine, 0.96f, 1.0f)
-        // 1.0f)
-        engine.setSpeechRate(0.97f)
+        mayaNormalizeVoice(engine, 0.95f, 0.96f)
     }
 
     private fun scoreVoice(voice: Voice): Int {

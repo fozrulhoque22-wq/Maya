@@ -325,23 +325,47 @@ object HumanVoice {
     }
 }
 
-fun mayaNormalizeVoice(tts: android.speech.tts.TextToSpeech?, rate: Float = 0.97f, pitch: Float = 1.0f) {
+fun mayaNormalizeVoice(
+    tts: android.speech.tts.TextToSpeech?,
+    rate: Float = 0.95f,
+    pitch: Float = 0.96f
+) {
     val t = tts ?: return
     try {
         val voices = t.voices
-        if (voices != null && voices.isNotEmpty()) {
-            val chosen = voices.firstOrNull { v ->
-                v.locale.language.equals("hi", true) &&
-                    !v.name.contains("espeak", true) &&
-                    (v.name.contains("network", true) || v.name.contains("neural", true) || v.quality >= android.speech.tts.Voice.QUALITY_HIGH)
-            } ?: voices.firstOrNull { v ->
-                v.locale.language.equals("hi", true) && !v.name.contains("espeak", true)
-            } ?: voices.firstOrNull { v ->
-                v.locale.toLanguageTag().startsWith("en-IN", true) && !v.name.contains("espeak", true)
+        if (!voices.isNullOrEmpty()) {
+            val chosen = voices
+                .filter { v ->
+                    val name = v.name.lowercase()
+                    val lang = v.locale?.language.orEmpty()
+                    val tag = v.locale?.toLanguageTag().orEmpty()
+                    !name.contains("espeak") && (
+                        lang.equals("hi", true) ||
+                        tag.startsWith("hi-IN", true) ||
+                        tag.startsWith("en-IN", true)
+                    )
+                }
+                .maxByOrNull { v ->
+                    val name = v.name.lowercase()
+                    val tag = v.locale?.toLanguageTag().orEmpty()
+                    var score = 0
+                    if (v.locale?.language.equals("hi", true)) score += 60
+                    if (tag.startsWith("hi-IN", true)) score += 25
+                    if (tag.startsWith("en-IN", true)) score += 10
+                    if (name.contains("neural") || name.contains("wavenet") || name.contains("network")) score += 50
+                    if (name.contains("female") || name.contains("hie") || name.contains("hid") || name.contains("sfg") || name.contains("tdf")) score += 25
+                    if (v.quality >= android.speech.tts.Voice.QUALITY_VERY_HIGH) score += 25
+                    else if (v.quality >= android.speech.tts.Voice.QUALITY_HIGH) score += 15
+                    if (name.contains("local") && v.quality < android.speech.tts.Voice.QUALITY_HIGH) score -= 20
+                    score
+                }
+            if (chosen != null) {
+                try { t.voice = chosen } catch (_: Exception) {}
             }
-            if (chosen != null) t.voice = chosen
         }
-        t.setPitch(pitch)
-        t.setSpeechRate(rate)
+        val safeRate = rate.coerceIn(0.88f, 1.02f)
+        val safePitch = pitch.coerceIn(0.90f, 1.05f)
+        t.setSpeechRate(safeRate)
+        t.setPitch(safePitch)
     } catch (_: Exception) {}
 }
