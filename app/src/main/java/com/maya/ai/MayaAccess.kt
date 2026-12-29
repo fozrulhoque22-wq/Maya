@@ -35,6 +35,13 @@ class MayaAccess : AccessibilityService() {
                 append(event?.text?.joinToString(" ").orEmpty())
                 append(" ")
                 append(event?.contentDescription?.toString().orEmpty())
+                val srcNode = event?.source
+                if (srcNode != null) {
+                    append(" ")
+                    append(srcNode.text?.toString().orEmpty())
+                    append(" ")
+                    append(srcNode.contentDescription?.toString().orEmpty())
+                }
             }.lowercase()
             val blocked = listOf("sex", "xxx", "porn", "nsfw", "xvideos", "xnxx")
             if (blocked.any { text.contains(it) }) {
