@@ -26,7 +26,15 @@ class MayaAccess : AccessibilityService() {
     private var mayaTts: TextToSpeech? = null
     private var mayaTtsReady = false
 
-    private val guardedBrowsers = setOf(
+        private val uninstallPackages = setOf(
+        "com.android.settings",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller",
+        "com.miui.securitycenter",
+        "com.coloros.appmanager"
+    )
+
+private val guardedBrowsers = setOf(
         "com.android.chrome",
         "com.brave.browser",
         "com.opera.browser",
@@ -57,6 +65,27 @@ class MayaAccess : AccessibilityService() {
                 mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard_tts")
             }
         } catch (_: Exception) {}
+    }
+
+        private fun isUninstallScreen(pkg: String, text: String): Boolean {
+        val isInstaller = pkg.contains("packageinstaller") ||
+            pkg.contains("permissioncontroller") ||
+            pkg.contains("securitycenter") ||
+            pkg.contains("appmanager")
+        if (isInstaller && (text.contains("maya") || text.contains("uninstall"))) {
+            return true
+        }
+        if (pkg !in uninstallPackages) return false
+        val hasMaya = text.contains("maya")
+        val hasBlockAction = text.contains("uninstall") ||
+            text.contains("an-instal") ||
+            text.contains("remove app") ||
+            text.contains("force stop") ||
+            text.contains("clear data") ||
+            text.contains("clear storage") ||
+            text.contains("device admin") ||
+            text.contains("deactivate")
+        return hasMaya && hasBlockAction
     }
 
     private fun triggerMayaGuard() {
