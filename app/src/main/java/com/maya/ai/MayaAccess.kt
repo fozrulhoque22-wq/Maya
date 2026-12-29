@@ -1,5 +1,10 @@
 package com.maya.ai
 
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import java.util.Locale
+
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
@@ -18,6 +23,61 @@ import java.util.concurrent.TimeUnit
 class UiItem(val label: String, val clickable: Boolean, val cx: Int, val cy: Int, val node: AccessibilityNodeInfo)
 
 class MayaAccess : AccessibilityService() {
+    private var mayaTts: TextToSpeech? = null
+    private var mayaTtsReady = false
+
+    private val guardedBrowsers = setOf(
+        "com.android.chrome",
+        "com.brave.browser",
+        "com.opera.browser",
+        "com.opera.mini.native",
+        "org.mozilla.firefox",
+        "com.duckduckgo.mobile.android"
+    )
+
+    private val blockedKeywords = listOf(
+        "sex", "xxx", "porn", "nsfw", "xvideos", "xnxx", "xhamster",
+        "pornhub", "redtube", "youporn", "nude", "nudes", "cam", "webcam",
+        "chudai", "chod", "lund", "gaand", "bhosd", "sexy", "adult", "18+"
+    )
+
+    private fun speakGuardWarning(msg: String) {
+        try {
+            if (mayaTts == null) {
+                mayaTts = TextToSpeech(applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        mayaTtsReady = true
+                        mayaTts?.language = Locale("hi", "IN")
+                        mayaTts?.setSpeechRate(0.94f)
+                        mayaTts?.setPitch(0.96f)
+                        mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard_tts")
+                    }
+                }
+            } else if (mayaTtsReady) {
+                mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard_tts")
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun triggerMayaGuard() {
+        val now = SystemClock.elapsedRealtime()
+        val prefs = getSharedPreferences("maya_guard", MODE_PRIVATE)
+        val last = prefs.getLong("maya_chrome_guard_last", 0L)
+        if (now - last <= 5000L) return
+        prefs.edit().putLong("maya_chrome_guard_last", now).apply()
+
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        speakGuardWarning("Ye allowed nahi hai")
+        Toast.makeText(applicationContext, "Maya: Browser se bahar", Toast.LENGTH_SHORT).show()
+
+        try {
+            val intent = Intent(applicationContext, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
     companion object {
         @Volatile var latestScreenBase64: String? = null
         @Volatile var instance: MayaAccess? = null
@@ -30,7 +90,7 @@ class MayaAccess : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString().orEmpty()
-        if (pkg == "com.android.chrome") {
+        if (pkg in guardedBrowsers) {
             val text = buildString {
                 append(event?.text?.joinToString(" ").orEmpty())
                 append(" ")
@@ -42,22 +102,18 @@ class MayaAccess : AccessibilityService() {
                     append(" ")
                     append(srcNode.contentDescription?.toString().orEmpty())
                 }
-            }.lowercase()
-            val blocked = listOf("sex", "xxx", "porn", "nsfw", "xvideos", "xnxx")
-            if (blocked.any { text.contains(it) }) {
-                val now = android.os.SystemClock.elapsedRealtime()
-                val prefs = getSharedPreferences("maya_guard", MODE_PRIVATE)
-                val last = prefs.getLong("maya_chrome_guard_last", 0L)
-                if (now - last > 2000L) {
-                    prefs.edit().putLong("maya_chrome_guard_last", now).apply()
-                    performGlobalAction(GLOBAL_ACTION_HOME)
-                    android.widget.Toast.makeText(
-                        applicationContext,
-                        "Maya: Chrome se bahar",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                val root = rootInActiveWindow
+                if (root != null) {
+                    append(" ")
+                    append(root.text?.toString().orEmpty())
+                    append(" ")
+                    append(root.contentDescription?.toString().orEmpty())
                 }
+            }.lowercase()
+            if (blockedKeywords.any { text.contains(it) }) {
+                triggerMayaGuard()
             }
+        }
         }
 }
 
