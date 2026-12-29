@@ -310,7 +310,7 @@ class MainActivity : Activity() {
             val parts = JSONArray()
                 .put(JSONObject().put("text", ask))
                 .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
-            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            val contents = JSONArray().put(JSONObject().putOpt("role", "user").putOpt("parts", parts))
             gemini(contents, "Tum Maya ho. User ne apne phone ki screen ki photo di hai. Jo dikh raha hai use Hindi ya Hinglish mein do se teen chhote vaakya mein batao, bolne layak, emoji ya markdown nahi. Password, OTP ya bank ki jaankari dikhe to use mat padhna.")
         } catch (e: Exception) {
             "Screen samajh nahi paayi."

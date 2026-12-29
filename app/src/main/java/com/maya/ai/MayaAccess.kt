@@ -143,8 +143,7 @@ private val guardedBrowsers = setOf(
                 triggerMayaGuard()
             }
         }
-        }
-}
+    }
 
     override fun onInterrupt() {}
 
