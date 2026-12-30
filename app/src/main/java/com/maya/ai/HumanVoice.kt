@@ -100,50 +100,9 @@ object HumanVoice {
         stop()
         isRinging = false
     }
-}
 
-fun mayaNormalizeVoice(
-    tts: TextToSpeech?,
-    rate: Float = 0.94f,
-    pitch: Float = 0.96f
-) {
-    val t = tts ?: return
-    try {
-        val voices = t.voices
-        if (!voices.isNullOrEmpty()) {
-            val chosen = voices
-                .filter { v ->
-                    val name = v.name.lowercase()
-                    val lang = v.locale?.language.orEmpty()
-                    val tag = v.locale?.toLanguageTag().orEmpty()
-                    !name.contains("espeak") && (
-                        lang.equals("hi", true) ||
-                        tag.startsWith("hi-IN", true) ||
-                        tag.startsWith("en-IN", true)
-                    )
-                }
-                .maxByOrNull { v ->
-                    val name = v.name.lowercase()
-                    val tag = v.locale?.toLanguageTag().orEmpty()
-                    var score = 0
-                    if (v.locale?.language.equals("hi", true)) score += 60
-                    if (tag.startsWith("hi-IN", true)) score += 25
-                    if (tag.startsWith("en-IN", true)) score += 10
-                    if (name.contains("neural") || name.contains("wavenet") || name.contains("network")) score += 50
-                    if (name.contains("female") || name.contains("hie") || name.contains("hid") || name.contains("sfg") || name.contains("tdf")) score += 25
-                    if (v.quality >= Voice.QUALITY_VERY_HIGH) score += 25
-                    else if (v.quality >= Voice.QUALITY_HIGH) score += 15
-                    score
-                }
-            if (chosen != null) {
-                try { t.voice = chosen } catch (_: Exception) {}
-            }
-        }
-        t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
-        t.setPitch(pitch.coerceIn(0.90f, 1.05f))
-    } catch (_: Exception) {}
-
-    @Volatile private var onlinePlayer: android.media.MediaPlayer? = null
+    @Volatile
+    private var onlinePlayer: android.media.MediaPlayer? = null
 
     fun speakOnlineFirst(
         context: Context,
@@ -192,5 +151,45 @@ fun mayaNormalizeVoice(
             }
         }.start()
     }
-
 }
+
+fun mayaNormalizeVoice(
+    tts: TextToSpeech?,
+    rate: Float = 0.94f,
+    pitch: Float = 0.96f
+) {
+    val t = tts ?: return
+    try {
+        val voices = t.voices
+        if (!voices.isNullOrEmpty()) {
+            val chosen = voices
+                .filter { v ->
+                    val name = v.name.lowercase()
+                    val lang = v.locale?.language.orEmpty()
+                    val tag = v.locale?.toLanguageTag().orEmpty()
+                    !name.contains("espeak") && (
+                        lang.equals("hi", true) ||
+                        tag.startsWith("hi-IN", true) ||
+                        tag.startsWith("en-IN", true)
+                    )
+                }
+                .maxByOrNull { v ->
+                    val name = v.name.lowercase()
+                    val tag = v.locale?.toLanguageTag().orEmpty()
+                    var score = 0
+                    if (v.locale?.language.equals("hi", true)) score += 60
+                    if (tag.startsWith("hi-IN", true)) score += 25
+                    if (tag.startsWith("en-IN", true)) score += 10
+                    if (name.contains("neural") || name.contains("wavenet") || name.contains("network")) score += 50
+                    if (name.contains("female") || name.contains("hie") || name.contains("hid") || name.contains("sfg") || name.contains("tdf")) score += 25
+                    if (v.quality >= Voice.QUALITY_VERY_HIGH) score += 25
+                    else if (v.quality >= Voice.QUALITY_HIGH) score += 15
+                    score
+                }
+            if (chosen != null) {
+                try { t.voice = chosen } catch (_: Exception) {}
+            }
+        }
+        t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
+        t.setPitch(pitch.coerceIn(0.90f, 1.05f))
+    } catch (_: Exception) {}
