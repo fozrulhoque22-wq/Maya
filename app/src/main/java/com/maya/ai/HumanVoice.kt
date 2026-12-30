@@ -193,3 +193,4 @@ fun mayaNormalizeVoice(
         t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
         t.setPitch(pitch.coerceIn(0.90f, 1.05f))
     } catch (_: Exception) {}
+}
