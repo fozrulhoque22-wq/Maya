@@ -1,6 +1,7 @@
 package com.maya.ai
 
 import android.content.Context
+import java.util.concurrent.atomic.AtomicBoolean
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
@@ -104,7 +105,7 @@ object HumanVoice {
     @Volatile
     private var onlinePlayer: android.media.MediaPlayer? = null
 
-    fun speakOnlineFirst(
+fun speakOnlineFirst(
         context: Context,
         text: String,
         onlineUrlTemplate: String? = null,
@@ -118,12 +119,31 @@ object HumanVoice {
             onFallbackTts?.invoke()
             return
         }
+
+        val fallbackDone = AtomicBoolean(false)
+        fun triggerFallback() {
+            if (fallbackDone.compareAndSet(false, true)) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    onFallbackTts?.invoke()
+                }
+            }
+        }
+
+        val timeoutHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        val timeoutRunnable = Runnable {
+            try {
+                onlinePlayer?.reset()
+            } catch (_: Exception) {}
+            triggerFallback()
+        }
+        timeoutHandler.postDelayed(timeoutRunnable, 1800L)
+
         Thread {
             try {
                 val encoded = java.net.URLEncoder.encode(clean, "UTF-8")
                 val url = if (tpl.contains("{text}")) tpl.replace("{text}", encoded) else "$tpl$encoded"
                 synchronized(this) {
-                    onlinePlayer?.release()
+                    try { onlinePlayer?.release() } catch (_: Exception) {}
                     onlinePlayer = android.media.MediaPlayer().apply {
                         setAudioAttributes(
                             android.media.AudioAttributes.Builder()
@@ -132,22 +152,32 @@ object HumanVoice {
                                 .build()
                         )
                         setDataSource(url)
-                        setOnPreparedListener { it.start() }
-                        setOnCompletionListener {
-                            it.release()
-                            if (onlinePlayer === it) onlinePlayer = null
+                        setOnPreparedListener { mp ->
+                            timeoutHandler.removeCallbacks(timeoutRunnable)
+                            if (!fallbackDone.get()) {
+                                mp.start()
+                            } else {
+                                try { mp.release() } catch (_: Exception) {}
+                            }
+                        }
+                        setOnCompletionListener { mp ->
+                            timeoutHandler.removeCallbacks(timeoutRunnable)
+                            try { mp.release() } catch (_: Exception) {}
+                            if (onlinePlayer === mp) onlinePlayer = null
                         }
                         setOnErrorListener { mp, _, _ ->
-                            mp.release()
+                            timeoutHandler.removeCallbacks(timeoutRunnable)
+                            try { mp.release() } catch (_: Exception) {}
                             if (onlinePlayer === mp) onlinePlayer = null
-                            onFallbackTts?.invoke()
+                            triggerFallback()
                             true
                         }
                         prepareAsync()
                     }
                 }
             } catch (_: Exception) {
-                onFallbackTts?.invoke()
+                timeoutHandler.removeCallbacks(timeoutRunnable)
+                triggerFallback()
             }
         }.start()
     }
