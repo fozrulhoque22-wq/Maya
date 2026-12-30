@@ -220,7 +220,7 @@ if (name.contains("-hia-") || name.contains("-hic-")) score += 100
                 try { t.voice = chosen } catch (_: Exception) {}
             }
         }
-        t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
-        t.setPitch(1.08f)
+        t.setSpeechRate(1.0f)
+        t.setPitch(1.0f)
     } catch (_: Exception) {}
 }
