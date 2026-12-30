@@ -82,7 +82,7 @@ class CallHelper(private val svc: MayaService) {
             val r = HumanVoice.speak(svc, t)
             if (r == 0 && ready) {
                 HumanVoice.lastEnd = System.currentTimeMillis() + 5000
-                h.post { tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call") }
+                h.post { tts?.also { mayaNormalizeVoice(it) }?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "call") }
             }
         }.start()
     }

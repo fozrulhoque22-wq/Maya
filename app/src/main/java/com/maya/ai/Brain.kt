@@ -142,7 +142,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
             override fun onError(id: String?) { latch.countDown() }
         })
         HumanVoice.lastEnd = System.currentTimeMillis() + 15000
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "b")
+        t.also { mayaNormalizeVoice(it) }.speak(text, TextToSpeech.QUEUE_FLUSH, null, "b")
         latch.await(20, TimeUnit.SECONDS)
         HumanVoice.lastEnd = System.currentTimeMillis()
     }

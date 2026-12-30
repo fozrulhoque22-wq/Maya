@@ -115,10 +115,10 @@ class MayaVoiceEngine(
         chunks.forEachIndexed { index, phrase ->
             val utteranceId = "maya_utt_${System.currentTimeMillis()}_$index"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                engine.speak(phrase, if (index == 0) queueMode else TextToSpeech.QUEUE_ADD, null, utteranceId)
+                engine.also { mayaNormalizeVoice(it) }.speak(phrase, if (index == 0) queueMode else TextToSpeech.QUEUE_ADD, null, utteranceId)
             } else {
                 @Suppress("DEPRECATION")
-                engine.speak(phrase, if (index == 0) queueMode else TextToSpeech.QUEUE_ADD, null)
+                engine.also { mayaNormalizeVoice(it) }.speak(phrase, if (index == 0) queueMode else TextToSpeech.QUEUE_ADD, null)
             }
         }
     }

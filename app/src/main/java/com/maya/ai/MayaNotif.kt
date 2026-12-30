@@ -137,7 +137,7 @@ class MayaNotif : NotificationListenerService() {
         })
         HumanVoice.playing = true
         try {
-            if (t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nt" + System.nanoTime()) == TextToSpeech.ERROR) return
+            if (t.also { mayaNormalizeVoice(it) }.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nt" + System.nanoTime()) == TextToSpeech.ERROR) return
             latch.await(45, TimeUnit.SECONDS)
         } finally {
             HumanVoice.playing = false

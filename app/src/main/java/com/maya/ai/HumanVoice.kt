@@ -211,7 +211,7 @@ fun mayaNormalizeVoice(
                     if (tag.startsWith("hi-IN", true)) score += 25
                     if (tag.startsWith("en-IN", true)) score += 10
                     if (name.contains("neural") || name.contains("wavenet") || name.contains("network")) score += 50
-                    if (name.contains("female") || name.contains("hie") || name.contains("hid") || name.contains("sfg") || name.contains("tdf")) score += 25
+if (name.contains("-hia-") || name.contains("-hic-")) score += 100
                     if (v.quality >= Voice.QUALITY_VERY_HIGH) score += 25
                     else if (v.quality >= Voice.QUALITY_HIGH) score += 15
                     score
@@ -221,6 +221,6 @@ fun mayaNormalizeVoice(
             }
         }
         t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
-        t.setPitch(pitch.coerceIn(0.90f, 1.05f))
+        t.setPitch(1.08f)
     } catch (_: Exception) {}
 }

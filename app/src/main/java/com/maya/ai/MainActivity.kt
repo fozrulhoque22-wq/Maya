@@ -433,7 +433,7 @@ class MainActivity : Activity() {
             if (v != null) tts?.voice = v
         } catch (_: Exception) {}
         if (!ttsReady) { js("onSpoken()"); return }
-        tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
+        tts?.also { mayaNormalizeVoice(it) }?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
     }
 
     private fun startListen() {
