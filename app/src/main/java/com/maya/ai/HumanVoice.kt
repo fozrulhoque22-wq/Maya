@@ -142,4 +142,55 @@ fun mayaNormalizeVoice(
         t.setSpeechRate(rate.coerceIn(0.88f, 1.02f))
         t.setPitch(pitch.coerceIn(0.90f, 1.05f))
     } catch (_: Exception) {}
+
+    @Volatile private var onlinePlayer: android.media.MediaPlayer? = null
+
+    fun speakOnlineFirst(
+        context: Context,
+        text: String,
+        onlineUrlTemplate: String? = null,
+        onFallbackTts: (() -> Unit)? = null
+    ) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val prefs = context.applicationContext.getSharedPreferences("maya_voice_prefs", Context.MODE_PRIVATE)
+        val tpl = (onlineUrlTemplate ?: prefs.getString("online_tts_url", "")).orEmpty().trim()
+        if (tpl.isBlank()) {
+            onFallbackTts?.invoke()
+            return
+        }
+        Thread {
+            try {
+                val encoded = java.net.URLEncoder.encode(clean, "UTF-8")
+                val url = if (tpl.contains("{text}")) tpl.replace("{text}", encoded) else "$tpl$encoded"
+                synchronized(this) {
+                    onlinePlayer?.release()
+                    onlinePlayer = android.media.MediaPlayer().apply {
+                        setAudioAttributes(
+                            android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        setDataSource(url)
+                        setOnPreparedListener { it.start() }
+                        setOnCompletionListener {
+                            it.release()
+                            if (onlinePlayer === it) onlinePlayer = null
+                        }
+                        setOnErrorListener { mp, _, _ ->
+                            mp.release()
+                            if (onlinePlayer === mp) onlinePlayer = null
+                            onFallbackTts?.invoke()
+                            true
+                        }
+                        prepareAsync()
+                    }
+                }
+            } catch (_: Exception) {
+                onFallbackTts?.invoke()
+            }
+        }.start()
+    }
+
 }

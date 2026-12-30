@@ -75,20 +75,11 @@ private val guardedBrowsers = setOf(
 
     private fun speakGuardWarning(msg: String) {
         val ctx = applicationContext
-        try {
-            HumanVoice.speak(ctx, msg)
-            return
-        } catch (_: Exception) {}
-        try {
-            val tts = mayaTts ?: TextToSpeech(ctx) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    applyBestHindiVoice(mayaTts ?: return@TextToSpeech)
-                    mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard")
-                }
-            }.also { mayaTts = it }
-            applyBestHindiVoice(tts)
-            tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard")
-        } catch (_: Exception) {}
+        HumanVoice.speakOnlineFirst(ctx, msg) {
+            try {
+                HumanVoice.speak(ctx, msg, "guard_warning")
+            } catch (_: Exception) {}
+        }
     }
 
     private fun triggerMayaGuard() {
