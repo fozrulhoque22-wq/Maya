@@ -66,6 +66,15 @@ class MayaService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        try {
+            val f = android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_AIRPLANE_MODE_CHANGED)
+                addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+                addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+            }
+            registerReceiver(MayaStateReceiver(), f)
+        } catch (_: Exception) {}
+
         val channel = NotificationChannel(
             CHANNEL, "Maya Voice Status",
             NotificationManager.IMPORTANCE_LOW
