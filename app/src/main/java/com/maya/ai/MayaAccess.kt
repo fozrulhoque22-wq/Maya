@@ -49,6 +49,30 @@ private val guardedBrowsers = setOf(
         "chudai", "chod", "lund", "gaand", "bhosd", "sexy", "adult", "18+"
     )
 
+    private fun applyBestHindiVoice(tts: android.speech.tts.TextToSpeech) {
+        try {
+            val loc = java.util.Locale("hi", "IN")
+            tts.language = loc
+            val voices = tts.voices ?: return
+            val best = voices
+                .filter { v ->
+                    val lang = v.locale?.language?.lowercase().orEmpty()
+                    val region = v.locale?.country?.uppercase().orEmpty()
+                    lang == "hi" && (region == "IN" || region.isEmpty())
+                }
+                .sortedWith(
+                    compareByDescending<android.speech.tts.Voice> { !it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                )
+                .firstOrNull()
+            if (best != null) {
+                tts.voice = best
+            }
+            tts.setPitch(0.98f)
+            tts.setSpeechRate(0.95f)
+        } catch (_: Exception) {}
+    }
+
     private fun speakGuardWarning(msg: String) {
         val ctx = applicationContext
         try {
