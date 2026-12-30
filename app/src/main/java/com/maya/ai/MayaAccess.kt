@@ -50,42 +50,21 @@ private val guardedBrowsers = setOf(
     )
 
     private fun speakGuardWarning(msg: String) {
+        val ctx = applicationContext
         try {
-            if (mayaTts == null) {
-                mayaTts = TextToSpeech(applicationContext) { status ->
-                    if (status == TextToSpeech.SUCCESS) {
-                        mayaTtsReady = true
-                        mayaTts?.language = Locale("hi", "IN")
-                        mayaTts?.setSpeechRate(0.94f)
-                        mayaTts?.setPitch(0.96f)
-                        mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard_tts")
-                    }
-                }
-            } else if (mayaTtsReady) {
-                mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard_tts")
-            }
+            HumanVoice.speak(ctx, msg)
+            return
         } catch (_: Exception) {}
-    }
-
-        private fun isUninstallScreen(pkg: String, text: String): Boolean {
-        val isInstaller = pkg.contains("packageinstaller") ||
-            pkg.contains("permissioncontroller") ||
-            pkg.contains("securitycenter") ||
-            pkg.contains("appmanager")
-        if (isInstaller && (text.contains("maya") || text.contains("uninstall"))) {
-            return true
-        }
-        if (pkg !in uninstallPackages) return false
-        val hasMaya = text.contains("maya")
-        val hasBlockAction = text.contains("uninstall") ||
-            text.contains("an-instal") ||
-            text.contains("remove app") ||
-            text.contains("force stop") ||
-            text.contains("clear data") ||
-            text.contains("clear storage") ||
-            text.contains("device admin") ||
-            text.contains("deactivate")
-        return hasMaya && hasBlockAction
+        try {
+            val tts = mayaTts ?: TextToSpeech(ctx) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    applyBestHindiVoice(mayaTts ?: return@TextToSpeech)
+                    mayaTts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard")
+                }
+            }.also { mayaTts = it }
+            applyBestHindiVoice(tts)
+            tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "maya_guard")
+        } catch (_: Exception) {}
     }
 
     private fun triggerMayaGuard() {
