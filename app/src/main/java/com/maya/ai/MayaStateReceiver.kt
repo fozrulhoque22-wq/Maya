@@ -29,7 +29,6 @@ class MayaStateReceiver : BroadcastReceiver() {
             }
 
             Intent.ACTION_POWER_CONNECTED -> {
-                if (prefs.getBoolean("charging_announced", false)) return
                 val pct = readBatteryPercent(context, intent)
                 prefs.edit()
                     .putBoolean("is_charging", true)
