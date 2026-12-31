@@ -41,6 +41,8 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"alarm","hour":7,"minute":0}
 {"action":"timer","seconds":300}
 {"action":"torch","state":"on"}  (ya "off")
+{"action":"ringer","state":"silent"}  (ya vibrate, normal)
+{"action":"brightness","state":"up"}  (ya down, full)
 {"action":"report"}  (jab user good morning ya aaj ki report bole)
 {"action":"volume","state":"up"}  (ya "down", "mute", "unmute")
 {"action":"media","state":"pause"}  (ya "resume", "next", "previous")
@@ -611,6 +613,30 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
                         .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                     "आज " + day + " है। अभी " + time + " बजे हैं। बैटरी " + pct + " प्रतिशत है।"
                 }
+"ringer" -> {
+  val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+  val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+  if (!nm.isNotificationPolicyAccessGranted) {
+    ctx.startActivity(android.content.Intent("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS").addFlags(268435456))
+    "पहले माया को परमिशन दो, फिर दोबारा बोलो।"
+  } else {
+    am.ringerMode = when (a.optString("state")) { "silent" -> 0; "vibrate" -> 1; else -> 2 }
+    "ठीक है।"
+  }
+}
+"brightness" -> {
+  if (!android.provider.Settings.System.canWrite(ctx)) {
+    ctx.startActivity(android.content.Intent("android.settings.action.MANAGE_WRITE_SETTINGS", android.net.Uri.parse("package:" + ctx.packageName)).addFlags(268435456))
+    "पहले माया को परमिशन दो, फिर दोबारा बोलो।"
+  } else {
+    val cr = ctx.contentResolver
+    val cur = android.provider.Settings.System.getInt(cr, "screen_brightness", 128)
+    val v = when (a.optString("state")) { "up" -> cur + 60; "full" -> 255; else -> cur - 60 }.coerceIn(10, 255)
+    android.provider.Settings.System.putInt(cr, "screen_brightness_mode", 0)
+    android.provider.Settings.System.putInt(cr, "screen_brightness", v)
+    "ठीक है।"
+  }
+}
                 "torch" -> torch(a.optString("state") == "on")
                 "battery" -> {
                     val p = (ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
