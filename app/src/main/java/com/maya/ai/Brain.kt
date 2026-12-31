@@ -41,6 +41,8 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"alarm","hour":7,"minute":0}
 {"action":"timer","seconds":300}
 {"action":"torch","state":"on"}  (ya "off")
+{"action":"volume","state":"up"}  (ya "down", "mute", "unmute")
+{"action":"media","state":"pause"}  (ya "resume", "next", "previous")
 {"action":"battery"}
 {"action":"open_app","name":"YouTube"}
 {"action":"play","query":"gaane ya video ka naam"}
@@ -575,6 +577,29 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
                         .putExtra(AlarmClock.EXTRA_LENGTH, a.optInt("seconds"))
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
                     ""
+                }
+                "volume" -> {
+                    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    val dir = when (a.optString("state")) {
+                        "up" -> android.media.AudioManager.ADJUST_RAISE
+                        "mute" -> android.media.AudioManager.ADJUST_MUTE
+                        "unmute" -> android.media.AudioManager.ADJUST_UNMUTE
+                        else -> android.media.AudioManager.ADJUST_LOWER
+                    }
+                    am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir, android.media.AudioManager.FLAG_SHOW_UI)
+                    "ठीक है।"
+                }
+                "media" -> {
+                    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    val key = when (a.optString("state")) {
+                        "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                        "resume" -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+                        else -> android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
+                    }
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
+                    "ठीक है।"
                 }
                 "torch" -> torch(a.optString("state") == "on")
                 "battery" -> {
