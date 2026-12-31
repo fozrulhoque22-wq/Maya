@@ -41,6 +41,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"alarm","hour":7,"minute":0}
 {"action":"timer","seconds":300}
 {"action":"torch","state":"on"}  (ya "off")
+{"action":"report"}  (jab user good morning ya aaj ki report bole)
 {"action":"volume","state":"up"}  (ya "down", "mute", "unmute")
 {"action":"media","state":"pause"}  (ya "resume", "next", "previous")
 {"action":"battery"}
@@ -600,6 +601,15 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
                     am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
                     am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
                     "ठीक है।"
+                }
+                "report" -> {
+                    val hi = java.util.Locale("hi", "IN")
+                    val now = java.util.Date()
+                    val day = java.text.SimpleDateFormat("EEEE, d MMMM", hi).format(now)
+                    val time = java.text.SimpleDateFormat("h:mm", hi).format(now)
+                    val pct = (ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
+                        .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    "आज " + day + " है। अभी " + time + " बजे हैं। बैटरी " + pct + " प्रतिशत है।"
                 }
                 "torch" -> torch(a.optString("state") == "on")
                 "battery" -> {
