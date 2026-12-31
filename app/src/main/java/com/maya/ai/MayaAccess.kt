@@ -68,8 +68,8 @@ private val guardedBrowsers = setOf(
             if (best != null) {
                 tts.voice = best
             }
-            tts.setPitch(0.98f)
-            tts.setSpeechRate(0.95f)
+            tts.setPitch(1.0f)
+            tts.setSpeechRate(1.0f)
         } catch (_: Exception) {}
     }
 
