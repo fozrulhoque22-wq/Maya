@@ -41,6 +41,8 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"alarm","hour":7,"minute":0}
 {"action":"timer","seconds":300}
 {"action":"torch","state":"on"}  (ya "off")
+{"action":"expense","amount":200}  (kharcha likhna ho)
+{"action":"expense_total"}  (kitna kharcha hua)
 {"action":"ringer","state":"silent"}  (ya vibrate, normal)
 {"action":"brightness","state":"up"}  (ya down, full)
 {"action":"report"}  (jab user good morning ya aaj ki report bole)
@@ -635,6 +637,19 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
     android.provider.Settings.System.putInt(cr, "screen_brightness_mode", 0)
     android.provider.Settings.System.putInt(cr, "screen_brightness", v)
     "ठीक है।"
+  }
+}
+"expense", "expense_total" -> {
+  val p = ctx.getSharedPreferences("maya_kharch", 0)
+  val now = java.util.Date()
+  val d = "d" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(now)
+  val m = "m" + java.text.SimpleDateFormat("yyyyMM", java.util.Locale.US).format(now)
+  val amt = a.optInt("amount", 0)
+  if (a.optString("action") == "expense" && amt > 0) {
+    p.edit().putInt(d, p.getInt(d, 0) + amt).putInt(m, p.getInt(m, 0) + amt).apply()
+    "$amt रुपये लिख लिए। आज का कुल " + p.getInt(d, 0) + " रुपये।"
+  } else {
+    "आज " + p.getInt(d, 0) + " रुपये और इस महीने " + p.getInt(m, 0) + " रुपये खर्च हुए।"
   }
 }
                 "torch" -> torch(a.optString("state") == "on")
