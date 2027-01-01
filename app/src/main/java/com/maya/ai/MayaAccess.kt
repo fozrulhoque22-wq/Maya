@@ -86,7 +86,7 @@ private val guardedBrowsers = setOf(
         val now = SystemClock.elapsedRealtime()
         val prefs = getSharedPreferences("maya_guard", MODE_PRIVATE)
         val last = prefs.getLong("maya_chrome_guard_last", 0L)
-        if (now - last <= 5000L) return
+        if (now - last <= 1500L) return
         prefs.edit().putLong("maya_chrome_guard_last", now).apply()
 
         performGlobalAction(GLOBAL_ACTION_BACK); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 600)
@@ -102,7 +102,7 @@ private val guardedBrowsers = setOf(
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-serviceInfo?.let { it.flags = it.flags or 16; serviceInfo = it }
+serviceInfo?.let { it.flags = it.flags or 16; it.eventTypes = -1; it.notificationTimeout = 50; serviceInfo = it }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
