@@ -92,13 +92,6 @@ private val guardedBrowsers = setOf(
         performGlobalAction(GLOBAL_ACTION_BACK); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 600)
         speakGuardWarning("Ye allowed nahi hai")
         Toast.makeText(applicationContext, "Maya: Browser se bahar", Toast.LENGTH_SHORT).show()
-
-        try {
-            val intent = Intent(applicationContext, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            startActivity(intent)
-        } catch (_: Exception) {}
     }
 
     companion object {
@@ -109,6 +102,7 @@ private val guardedBrowsers = setOf(
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+serviceInfo?.let { it.flags = it.flags or 16; serviceInfo = it }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -132,6 +126,7 @@ private val guardedBrowsers = setOf(
                     append(" ")
                     append(root.contentDescription?.toString().orEmpty())
                 }
+root?.findAccessibilityNodeInfosByViewId("$pkg:id/url_bar")?.forEach { append(" "); append(it.text ?: "") }
             }.lowercase()
             if (blockedKeywords.any { text.contains(it) }) {
                 triggerMayaGuard()
