@@ -45,7 +45,7 @@ private val guardedBrowsers = setOf(
 
     private val blockedKeywords = listOf(
         "sex", "xxx", "porn", "nsfw", "xvideos", "xnxx", "xhamster",
-        "pornhub", "redtube", "youporn", "nude", "nudes", "cam", "webcam",
+        "pornhub", "redtube", "youporn", "nude", "nudes", "webcam",
         "chudai", "chod", "lund", "gaand", "bhosd", "sexy", "adult", "18+"
     )
 
@@ -89,7 +89,7 @@ private val guardedBrowsers = setOf(
         if (now - last <= 5000L) return
         prefs.edit().putLong("maya_chrome_guard_last", now).apply()
 
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        performGlobalAction(GLOBAL_ACTION_BACK); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 600)
         speakGuardWarning("Ye allowed nahi hai")
         Toast.makeText(applicationContext, "Maya: Browser se bahar", Toast.LENGTH_SHORT).show()
 
