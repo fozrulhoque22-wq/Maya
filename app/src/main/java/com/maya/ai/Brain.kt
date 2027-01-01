@@ -94,7 +94,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
 
     fun say(text: String) {
         if (text.isBlank()) return
-        val r = HumanVoice.speak(ctx, text)
+        val r = if (GeminiVoice.speak(ctx, text)) 1 else HumanVoice.speak(ctx, text)
         if (r == 0) {
             if (ttsReady) {
                 onVoice?.invoke("Google awaaz")
@@ -175,6 +175,7 @@ User ki baat awaaz (audio) mein aati hai. Agar awaaz tumse nahi kahi gayi (TV, g
     }
 
     private fun callGemini(contents: JSONArray, system: String?, k: String, minimal: Boolean): Pair<Int, String> {
+        GeminiVoice.key = k
         val body = JSONObject().put("contents", contents)
         val mergedSys = effectiveSystem(system)
         if (mergedSys.isNotBlank()) {
