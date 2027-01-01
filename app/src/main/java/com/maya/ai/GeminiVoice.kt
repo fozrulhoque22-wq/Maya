@@ -14,7 +14,7 @@ object GeminiVoice {
     return try {
       val part = JSONObject().put("type", "text").put("text", text)
       val input = JSONObject().put("type", "user_input").put("content", JSONArray().put(part))
-      val voice = JSONObject().put("voice", "Leda")
+      val voice = JSONObject().put("voice", "Achernar")
       val body = JSONObject().put("model", "gemini-3.8-flash-lite-tts")
         .put("input", JSONArray().put(input))
         .put("response_format", JSONObject().put("type", "audio"))
