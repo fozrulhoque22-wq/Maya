@@ -41,6 +41,7 @@ Agar user phone ka kaam bole to SIRF ek JSON do, aur kuch nahi. Formats:
 {"action":"alarm","hour":7,"minute":0}
 {"action":"timer","seconds":300}
 {"action":"torch","state":"on"}  (ya "off")
+{"action":"whatsapp","name":"contact mein saved naam","text":"sandesh"}  (WhatsApp message)
 {"action":"expense","amount":200}  (kharcha likhna ho)
 {"action":"expense_total"}  (kitna kharcha hua)
 {"action":"expense","amount":200}  (kharcha likhna ho)
@@ -666,6 +667,22 @@ Kabhi paise bhejna, payment, transfer, kharidna, order karna, kuch delete karna,
   } else {
     "आज " + p.getInt(d, 0) + " रुपये और इस महीने " + p.getInt(m, 0) + " रुपये खर्च हुए।"
   }
+}
+"whatsapp" -> {
+  val name = a.optString("name").trim()
+  var num = if (name.matches(Regex("[+0-9 -]{10,}"))) name else ""
+  if (num.isEmpty() && name.isNotEmpty()) try {
+    ctx.contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+      arrayOf("data1"), "display_name LIKE ?", arrayOf("%$name%"), null)
+      ?.use { if (it.moveToFirst()) num = it.getString(0) ?: "" }
+  } catch (_: Exception) {}
+  var n = num.filter { it.isDigit() }.trimStart('0')
+  if (n.length == 10) n = "91$n"
+  if (n.isEmpty()) "इस नाम का कॉन्टैक्ट नहीं मिला।" else try {
+    val url = "https://wa.me/$n?text=" + android.net.Uri.encode(a.optString("text"))
+    ctx.startActivity(android.content.Intent("android.intent.action.VIEW", android.net.Uri.parse(url)).addFlags(268435456))
+    "मैसेज तैयार है, भेजने का बटन दबाओ।"
+  } catch (_: Exception) { "व्हाट्सएप नहीं खुल पाया।" }
 }
                 "torch" -> torch(a.optString("state") == "on")
                 "battery" -> {
